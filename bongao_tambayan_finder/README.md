@@ -1,0 +1,151 @@
+# Bongao Tambayan Finder
+
+A community web app for discovering "tambayan" spots around Bongao, Tawi-Tawi:
+cafes, carinderias, beaches, viewpoints and more. Owners manage their listing,
+menu and photo posts; visitors search, save favorites, leave reviews and report
+content; admins approve listings, verify spots and moderate reports.
+
+## Stack
+
+- Backend: Flask 3, Flask-SQLAlchemy, Flask-JWT-Extended, Pillow, PostgreSQL (SQLite also supported)
+- Frontend: React 18 + Vite, React Router, Axios, Leaflet (interactive map)
+- Served by Flask from `frontend/dist` at `/app`
+
+## Quick start (Windows / PowerShell)
+
+```powershell
+# from the project root
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+# demo data (12 spots, users, reviews, posts)
+python seed.py --reset
+
+# backend (serves built SPA)
+python run_noreload.py
+# open http://127.0.0.1:5000
+
+# frontend hot-reload dev (optional, from the project root)
+cd ../frontend
+npm install
+npm run dev
+```
+
+Build the frontend before using Flask `/app`:
+
+```powershell
+# from the project root
+cd frontend
+npm run build
+```
+
+## Configuration
+
+Copy `backend/.env.example` to `backend/.env` (auto-loaded by the app):
+
+- `DATABASE_URL` — PostgreSQL URL (or switch to SQLite if preferred)
+- `JWT_SECRET_KEY` – use a long random value in production
+- `MAX_UPLOAD_MB` – upload size limit
+- `PORT` / `HOST` – dev server binding
+
+Frontend (optional): copy `frontend/.env.example` to `frontend/.env`:
+
+- `VITE_API_BASE_URL` - API base URL (leave empty for same-origin/Vite proxy)
+
+## Demo accounts (`python seed.py --reset`)
+
+| Role  | Email                  | Password  |
+|-------|------------------------|-----------|
+| Admin | admin@tambayan.local   | admin123  |
+| Owner | owner@tambayan.local   | owner123  |
+| User  | user@tambayan.local    | user123   |
+
+## Features
+
+- Auth with JWT and roles (user / owner / admin)
+- Spot listings with categories, amenities, price range, photos, opening hours
+- Search by keyword, category, barangay, rating, price, amenities, verified-only
+- Near-me search using browser geolocation + Haversine distance and radius filter
+- Interactive multi-pin Leaflet map with popups and directions links
+- Reviews (one per user per spot) with live rating recalculation
+- Favorites / bookmarks
+- Seller photo posts with likes and comments
+- Owner dashboard: listings, map coordinates, amenities, menu, posts
+- Admin: stats, approve/verify listings, moderate reviews/posts/comments,
+  resolve/dismiss user reports, download SQL backup
+- Report/flag any business, review, post or comment
+
+### Owner uploads
+
+Register with the **owner** role, then open `/owner`:
+
+- **Create spot** — name, category, address, contact, hours, price range, map location, amenities, and a photo of the place.
+- **Manage → Add product** — menu item name, price, description, availability, and a food photo.
+- **Manage → Post photos of your place or food** — caption + photo, shown in the public feed.
+
+Images are saved in `backend/uploads/` and served at `/uploads/...` (PNG/JPG/WebP/GIF, max 5 MB).
+
+## API overview
+
+- `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
+- `GET /api/businesses`, `GET /api/businesses/search`
+  (supports `lat`, `lng`, `radius_km`, `sort_by=distance`)
+- `GET /api/businesses/categories`, `GET /api/businesses/amenities`
+- `GET /api/businesses/recommended`, `GET /api/businesses/<id>`
+- `GET/POST /api/businesses/<id>/reviews`, `GET/POST` posts & comments
+- `POST /api/businesses/<id>/favorite`, `GET /api/favorites`
+- `POST /api/reports` `{target_type, target_id, reason}`
+- Admin: `/api/admin/stats`, `/businesses`, `/reviews`, `/posts`, `/comments`,
+  `/reports`, `/users`, `/backup`
+
+Full list: `GET /api`.
+
+## Tests
+
+Stdlib only, no extra packages:
+
+```powershell
+# from backend/
+python -W ignore -m unittest discover -s tests -v
+```
+
+## Production
+
+```powershell
+# from backend/
+pip install waitress
+python wsgi.py
+# or: waitress-serve --call wsgi:app
+```
+
+`backend/Procfile` is included for platforms that use it (`web: python wsgi.py`).
+
+## Project layout
+
+```
+backend/              all Python backend code in one folder
+  app/                Flask app factory, blueprint registration, SPA serving
+  routes/             HTTP endpoints (JWT + validation)
+  controllers/        use-cases and ownership rules
+  services/           search, recommendations, uploads, rating math
+  models/             SQLAlchemy models
+  database/           engine/session + small forward migrations
+  utils/              constants, validators, response helpers
+  templates/static/   legacy server-rendered pages
+  uploads/            uploaded images
+  seed.py             demo data generator
+  backup.py           timestamped SQL dump CLI (SQLite or Postgres)
+  tests/              API integration tests
+frontend/             React SPA (Vite)
+```
+
+## Known limitations
+
+- Report queue has no audit-log history or bulk actions yet
+- No email verification / password reset, notifications, or owner review replies
+- Single photo per listing (seller posts allow one image each)
+- No per-day opening hours, events, or promos
+- PostgreSQL configured by default; set `DATABASE_URL` to SQLite for simple local dev
+- No CI pipeline yet (run the unittest suite manually)

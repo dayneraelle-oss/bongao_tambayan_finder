@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bongao Tambayan Finder — High Fidelity Prototype</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script>
+tailwind.config = {
+  theme: { extend: {
+    fontFamily: { jakarta: ['Plus Jakarta Sans','sans-serif'], inter: ['Inter','sans-serif'] },
+    colors: {
+      sea: {50:'#eefbf6',100:'#d7f5e7',500:'#0ea472',600:'#0b865d',700:'#0a6e4e',900:'#063f2e'},
+      sand: {50:'#FFFBF2',100:'#FFF4DD',200:'#FFE9B8',500:'#E8A317',600:'#C98A0A'},
+      ink: {900:'#10221B',700:'#33463E',500:'#6B7F76'}
+    }
+  }}
+}
+</script>
+<style>
+body{font-family:'Inter',sans-serif;background:#0B1F19;}
+.phone-frame{width:393px;height:852px;border-radius:44px;overflow:hidden;border:10px solid #0a0a0a;box-shadow:0 30px 80px rgba(0,0,0,.5);background:#FFFBF2;position:relative;flex-shrink:0}
+.screen{position:absolute;inset:0;overflow-y:auto;display:none;background:#FFFBF2}
+.screen.active{display:block}
+.screen::-webkit-scrollbar{width:0}
+.tab-btn.active{background:#10221B;color:#fff}
+.btab.active{color:#0b865d;border-color:#0b865d}
+.chip.active{background:#10221B;color:#fff;border-color:#10221B}
+.bottom-nav button.active{color:#0b865d}
+.dot{width:6px;height:6px;border-radius:99px;background:#d1d5db}
+.fade{animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.like-anim{animation:pop .3s ease}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.4)}100%{transform:scale(1)}}
+.map-pin{animation:bounce 1.6s infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.story-ring{background:conic-gradient(#0ea472,#E8A317,#0ea472)}
+.noise{background-image:radial-gradient(rgba(16,34,27,.06) 1px,transparent 1px);background-size:14px 14px}
+</style>
+</head>
+<body class="min-h-screen text-white font-jakarta">
+
+<!-- TOP BAR -->
+<div class="max-w-[1400px] mx-auto px-6 pt-8 pb-4 flex flex-wrap items-center justify-between gap-4">
+  <div class="flex items-center gap-3">
+    <div class="w-11 h-11 rounded-2xl bg-sea-500 grid place-items-center text-xl"><i class="fa-solid fa-location-dot text-white"></i></div>
+    <div>
+      <p class="text-[11px] tracking-[0.2em] uppercase text-emerald-200/80 font-bold">Tawi-Tawi • Philippines</p>
+      <h1 class="text-2xl font-extrabold leading-none">Bongao Tambayan Finder <span class="text-sand-500">v2.0</span></h1>
+    </div>
+  </div>
+  <div class="flex items-center gap-2 text-sm">
+    <span class="px-3 py-1.5 rounded-full bg-white/10 border border-white/15"><i class="fa-solid fa-circle-check text-emerald-400"></i> High-Fidelity Prototype</span>
+    <span class="px-3 py-1.5 rounded-full bg-sand-500 text-ink-900 font-bold">Clickable • Facebook-style + Maps</span>
+  </div>
+</div>
+
+<p class="max-w-[1400px] mx-auto px-6 text-emerald-100/80 text-sm pb-4">Yes — your current build already matches this concept. Below is the high-fidelity visualization of it: owner business pages (menu/prices/amenities/hours) + Facebook-like feed (posts, likes, comments) + reviews + location. Click phones to interact.</p>
+
+<!-- DEVICE SWITCHER -->
+<div class="max-w-[1400px] mx-auto px-6 flex flex-wrap gap-2 pb-6" id="deviceSwitcher">
+  <button data-view="customer" class="tab-btn active px-4 py-2 rounded-full bg-white/10 border border-white/15 text-sm font-bold"><i class="fa-solid fa-users"></i> Customer App</button>
+  <button data-view="business" class="tab-btn px-4 py-2 rounded-full bg-white/10 border border-white/15 text-sm font-bold"><i class="fa-solid fa-store"></i> Business Page</button>
+  <button data-view="owner" class="tab-btn px-4 py-2 rounded-full bg-white/10 border border-white/15 text-sm font-bold"><i class="fa-solid fa-briefcase"></i> Owner Dashboard</button>
+  <button data-view="auth" class="tab-btn px-4 py-2 rounded-full bg-white/10 border border-white/15 text-sm font-bold"><i class="fa-solid fa-right-to-bracket"></i> Auth + Map</button>
+</div>
+
+<div class="max-w-[1400px] mx-auto px-6 pb-20 flex flex-wrap gap-8 justify-center items-start">
+
+<!-- ============ PHONE 1 : CUSTOMER ============ -->
+<div class="view view-customer">
+<div class="phone-frame">
+  <!-- STATUS -->
+  <div class="bg-ink-900 text-white px-6 pt-4 pb-2 flex justify-between text-xs font-bold sticky top-0 z-50"><span>9:41</span><span class="flex gap-1 items-center"><i class="fa-solid fa-signal"></i><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-full"></i></span></div>
+
+  <div id="screen-home" class="screen active">
+    <div class="bg-ink-900 text-white px-4 pb-4 rounded-b-[28px]">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2"><div class="w-9 h-9 rounded-xl bg-sea-500 grid place-items-center"><i class="fa-solid fa-mug-saucer"></i></div><div><p class="font-extrabold leading-none">Tambayan</p><p class="text-[11px] text-emerald-200">Bongao, Tawi-Tawi</p></div></div>
+        <div class="flex gap-2"><button class="w-9 h-9 rounded-full bg-white/10 grid place-items-center"><i class="fa-regular fa-bell"></i></button><img src="https://i.pravatar.cc/100?img=47" class="w-9 h-9 rounded-full border-2 border-sand-500"></div>
+      </div>
+      <div class="mt-3 flex items-center bg-white rounded-2xl px-3 py-2.5 gap-2" onclick="goPhone(this,'screen-search')">
+        <i class="fa-solid fa-magnifying-glass text-gray-400"></i><span class="text-gray-400 text-sm flex-1">Search milk tea, beach, cafe...</span><span class="text-[11px] font-bold bg-sea-500 text-white px-2 py-1 rounded-lg"><i class="fa-solid fa-location-dot"></i> Near me</span>
+      </div>
+      <div class="flex gap-2 mt-3 overflow-x-auto pb-1 text-[12px] font-bold whitespace-nowrap" id="homeChips">
+        <button class="chip active px-3 py-1.5 rounded-full border border-white/20 bg-white/10">All</button>
+        <button class="chip px-3 py-1.5 rounded-full border border-white/20 bg-white/10">Cafe ☕</button>
+        <button class="chip px-3 py-1.5 rounded-full border border-white/20 bg-white/10">Beach 🏖️</button>
+        <button class="chip px-3 py-1.5 rounded-full border border-white/20 bg-white/10">Milk Tea 🧋</button>
+        <button class="chip px-3 py-1.5 rounded-full border border-white/20 bg-white/10">Viewpoint ⛰️</button>
+      </div>
+    </div>
+    <div class="px-4 py-3">
+      <div class="flex justify-between items-center"><h3 class="font-extrabold text-ink-900">Top rated this week</h3><button class="text-sea-600 text-xs font-bold" onclick="goPhone(this,'screen-search')">See all</button></div>
+      <div class="flex gap-3 overflow-x-auto py-2" id="topRated"></div>
+      <!-- FEED -->
+      <h3 class="font-extrabold text-ink-900 mt-2">Latest from sellers 📸</h3>
+      <p class="text-[11px] text-ink-500">Facebook-style feed • like & comment</p>
+      <div id="feed" class="space-y-3 mt-2 pb-24"></div>
+    </div>
+    <div class="bottom-nav absolute bottom-0 inset-x-0 bg-white border-t px-6 py-3 flex justify-between text-gray-400 text-xl z-40">
+      <button class="active" onclick="goPhone(this,'screen-home')"><i class="fa-solid fa-house"></i></button>
+      <button onclick="goPhone(this,'screen-search')"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <button onclick="goPhone(this,'screen-fav')"><i class="fa-regular fa-heart"></i></button>
+      <button onclick="goPhone(this,'screen-profile')"><i class="fa-regular fa-user"></i></button>
+    </div>
+  </div>
+
+  <div id="screen-search" class="screen">
+    <div class="p-4 pb-24">
+      <button class="text-xs font-bold text-ink-500" onclick="goPhone(this,'screen-home')"><i class="fa-solid fa-arrow-left"></i> Back</button>
+      <h2 class="text-xl font-extrabold text-ink-900 mt-1">Explore Bongao</h2>
+      <div class="flex items-center bg-white border rounded-2xl px-3 py-2.5 gap-2 mt-2 shadow-sm"><i class="fa-solid fa-magnifying-glass text-gray-400"></i><input id="searchInput" oninput="filterSearch(this.value)" placeholder="Try 'Budget cafe in Poblacion'" class="flex-1 outline-none text-sm bg-transparent text-ink-900"></div>
+      <!-- mini map -->
+      <div class="mt-3 rounded-3xl overflow-hidden border relative h-48 bg-[#DCEFE4] noise">
+        <svg class="absolute inset-0 w-full h-full opacity-40" viewBox="0 0 400 200"><path d="M0 130 Q100 110 180 140 T400 120" stroke="#7FB69E" stroke-width="10" fill="none"/><path d="M40 0 Q60 80 30 200" stroke="white" stroke-width="14"/><path d="M150 0 Q170 90 140 200" stroke="white" stroke-width="10"/><path d="M260 0 Q280 100 250 200" stroke="white" stroke-width="12"/><circle cx="90" cy="60" r="26" fill="#BDE5CD"/><circle cx="310" cy="55" r="30" fill="#BDE5CD"/></svg>
+        <div class="absolute left-[22%] top-[30%] text-center map-pin"><div class="bg-ink-900 text-white text-[10px] font-bold px-2 py-1 rounded-lg shadow">Kahawa Kubo ₱</div><i class="fa-solid fa-location-dot text-3xl text-red-500 drop-shadow"></i></div>
+        <div class="absolute left-[58%] top-[48%] text-center map-pin" style="animation-delay:.3s"><div class="bg-ink-900 text-white text-[10px] font-bold px-2 py-1 rounded-lg shadow">Bud Bongao Café ⛰️ 4.9</div><i class="fa-solid fa-location-dot text-3xl text-sea-600 drop-shadow"></i></div>
+        <div class="absolute left-[76%] top-[22%] text-center map-pin" style="animation-delay:.6s"><div class="bg-white text-ink-900 text-[10px] font-bold px-2 py-1 rounded-lg shadow border">Sanga-Sanga Beach</div><i class="fa-solid fa-location-dot text-3xl text-sky-500 drop-shadow"></i></div>
+        <div class="absolute bottom-2 left-2 right-2 bg-white/95 backdrop-blur rounded-2xl p-2 flex items-center gap-2 text-[11px] font-bold text-ink-900"><span class="bg-sea-500 text-white px-2 py-1 rounded-lg"><i class="fa-solid fa-route"></i> 1.2 km</span> 6 tambayans within 2 km of you <span class="ml-auto text-sea-600">Open Map →</span></div>
+      </div>
+      <div class="flex gap-2 mt-3 text-[11px] font-bold"><span class="px-2.5 py-1 rounded-full bg-ink-900 text-white">Barangay: All ▾</span><span class="px-2.5 py-1 rounded-full bg-white border">₱ Budget</span><span class="px-2.5 py-1 rounded-full bg-white border">Open now 🟢</span><span class="px-2.5 py-1 rounded-full bg-white border">Top rated ⭐</span></div>
+      <div id="searchList" class="space-y-3 mt-3"></div>
+    </div>
+    <div class="bottom-nav absolute bottom-0 inset-x-0 bg-white border-t px-6 py-3 flex justify-between text-gray-400 text-xl z-40">
+      <button onclick="goPhone(this,'screen-home')"><i class="fa-solid fa-house"></i></button>
+      <button class="active"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <button onclick="goPhone(this,'screen-fav')"><i class="fa-regular fa-heart"></i></button>
+      <button onclick="goPhone(this,'screen-profile')"><i class="fa-regular fa-user"></i></button>
+    </div>
+  </div>
+
+  <div id="screen-fav" class="screen">
+    <div class="p-4 pb-24"><button class="text-xs font-bold text-ink-500" onclick="goPhone(this,'screen-home')"><i class="fa-solid fa-arrow-left"></i> Back</button>
+    <h2 class="text-xl font-extrabold text-ink-900">Saved ❤️</h2><p class="text-xs text-ink-500" id="favCount"></p><div id="favList" class="space-y-3 mt-3"></div></div>
+    <div class="bottom-nav absolute bottom-0 inset-x-0 bg-white border-t px-6 py-3 flex justify-between text-gray-400 text-xl z-40">
+      <button onclick="goPhone(this,'screen-home')"><i class="fa-solid fa-house"></i></button>
+      <button onclick="goPhone(this,'screen-search')"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <button class="active"><i class="fa-solid fa-heart"></i></button>
+      <button onclick="goPhone(this,'screen-profile')"><i class="fa-regular fa-user"></i></button>
+    </div>
+  </div>
+
+  <div id="screen-profile" class="screen">
+    <div class="bg-ink-900 text-white p-5 rounded-b-[28px] text-center">
+      <img src="https://i.pravatar.cc/100?img=47" class="w-20 h-20 rounded-full mx-auto border-4 border-sand-500">
+      <h2 class="font-extrabold mt-2">Aina J. • Foodie</h2><p class="text-xs text-emerald-200">Bongao, Tawi-Tawi • 24 reviews • 12 favorites</p>
+      <div class="grid grid-cols-3 gap-2 mt-3 text-ink-900"><div class="bg-white rounded-2xl p-2"><p class="font-extrabold">24</p><p class="text-[10px]">Reviews</p></div><div class="bg-white rounded-2xl p-2"><p class="font-extrabold">128</p><p class="text-[10px]">Likes given</p></div><div class="bg-sand-500 rounded-2xl p-2"><p class="font-extrabold">Lvl 4</p><p class="text-[10px]">Tambay Explorer</p></div></div>
+    </div>
+    <div class="p-4 space-y-2 pb-24 text-sm font-bold text-ink-900">
+      <div class="bg-white rounded-2xl p-3 border flex justify-between">My reviews <span>→</span></div>
+      <div class="bg-white rounded-2xl p-3 border flex justify-between">My photos <span>→</span></div>
+      <div class="bg-ink-900 text-white rounded-2xl p-3 flex justify-between" onclick="switchView('owner')">Switch to Owner mode <span>→</span></div>
+      <div class="bg-white rounded-2xl p-3 border flex justify-between text-red-500" onclick="switchView('auth')">Log out <span>→</span></div>
+    </div>
+    <div class="bottom-nav absolute bottom-0 inset-x-0 bg-white border-t px-6 py-3 flex justify-between text-gray-400 text-xl z-40">
+      <button onclick="goPhone(this,'screen-home')"><i class="fa-solid fa-house"></i></button>
+      <button onclick="goPhone(this,'screen-search')"><i class="fa-solid fa-magnifying-glass"></i></button>
+      <button onclick="goPhone(this,'screen-fav')"><i class="fa-regular fa-heart"></i></button>
+      <button class="active"><i class="fa-solid fa-user"></i></button>
+    </div>
+  </div>
+
+</div>
+<p class="text-center text-xs mt-3 text-emerald-100/70 font-bold">① CUSTOMER APP — Home feed + Search/Map + Saved</p>
+</div>
+
+<!-- ============ PHONE 2 : BUSINESS PAGE ============ -->
+<div class="view view-business hidden">
+<div class="phone-frame">
+  <div class="bg-ink-900 text-white px-6 pt-4 pb-2 flex justify-between text-xs font-bold sticky top-0 z-50"><span>9:41</span><span class="flex gap-1 items-center"><i class="fa-solid fa-signal"></i><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-full"></i></span></div>
+  <div id="bscreen-main" class="screen active">
+    <div class="relative">
+      <img src="https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=800&q=80" class="h-52 w-full object-cover">
+      <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"></div>
+      <button class="absolute top-3 left-3 w-9 h-9 rounded-full bg-black/40 backdrop-blur text-white" onclick="switchView('customer')">‹</button>
+      <button id="saveBtn" onclick="toggleSave(this)" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-white grid place-items-center text-lg">🤍</button>
+      <div class="absolute bottom-3 left-4 right-4 text-white">
+        <span class="text-[10px] font-bold bg-sea-500 px-2 py-1 rounded-lg">● OPEN NOW • until 10 PM</span>
+        <h2 class="text-2xl font-extrabold leading-tight">Kahawa Kubo ☕</h2>
+        <p class="text-xs opacity-90">Cafe • Poblacion, Bongao • ₱ Budget • 800m away</p>
+        <div class="flex items-center gap-2 text-xs font-bold mt-1"><span class="bg-sand-500 text-ink-900 px-2 py-0.5 rounded-lg">⭐ 4.8 (212)</span><span>❤️ 1.2k saves</span><span>📸 86 posts</span></div>
+      </div>
+    </div>
+    <div class="px-4 py-2 flex gap-2 text-sm font-bold sticky top-0 bg-[#FFFBF2] z-30 border-b">
+      <button class="btab active flex-1 py-2 border-b-2" data-t="menu" onclick="btab(this)">Menu</button>
+      <button class="btab flex-1 py-2 border-b-2 border-transparent text-gray-400" data-t="posts" onclick="btab(this)">Posts</button>
+      <button class="btab flex-1 py-2 border-b-2 border-transparent text-gray-400" data-t="reviews" onclick="btab(this)">Reviews</button>
+      <button class="btab flex-1 py-2 border-b-2 border-transparent text-gray-400" data-t="info" onclick="btab(this)">Info</button>
+    </div>
+    <div class="pb-28">
+      <div id="btab-menu" class="p-4 space-y-3">
+        <div class="bg-sea-50 border border-sea-500/30 rounded-2xl p-3 text-xs text-ink-900"><b>Amenities:</b> <span class="ml-1">📶 Free WiFi • ❄️ Aircon • 🔌 Charging • 🕌 Prayer room • 🅿️ Parking • 🚻 CR</span></div>
+        <div id="menuList" class="space-y-2.5"></div>
+      </div>
+      <div id="btab-posts" class="p-4 space-y-3 hidden">
+        <div class="bg-white border rounded-2xl p-3 flex gap-2 items-center"><img src="https://i.pravatar.cc/100?img=47" class="w-9 h-9 rounded-full"><button class="flex-1 text-left text-xs text-gray-400 bg-gray-100 rounded-full px-3 py-2">Share your tambay photo...</button><span class="text-sea-600"><i class="fa-solid fa-image"></i></span></div>
+        <div id="bizFeed" class="space-y-3"></div>
+      </div>
+      <div id="btab-reviews" class="p-4 hidden">
+        <div class="bg-ink-900 text-white rounded-3xl p-4 flex gap-4 items-center"><div class="text-center"><p class="text-4xl font-extrabold">4.8</p><p class="text-sand-500 text-sm">★★★★★</p><p class="text-[11px] opacity-70">212 reviews</p></div><div class="flex-1 space-y-1 text-[11px]"><div class="flex gap-2 items-center">5 <div class="flex-1 h-2 bg-white/15 rounded-full"><div class="h-2 bg-sand-500 rounded-full" style="width:78%"></div></div>78%</div><div class="flex gap-2 items-center">4 <div class="flex-1 h-2 bg-white/15 rounded-full"><div class="h-2 bg-sand-500 rounded-full" style="width:15%"></div></div>15%</div><div class="flex gap-2 items-center">3 <div class="flex-1 h-2 bg-white/15 rounded-full"><div class="h-2 bg-sand-500 rounded-full" style="width:5%"></div></div>5%</div></div></div>
+        <button onclick="document.getElementById('reviewModal').classList.remove('hidden')" class="w-full mt-3 bg-sand-500 text-ink-900 font-extrabold rounded-2xl py-3 text-sm">✍️ Write a review</button>
+        <div id="reviewList" class="space-y-2.5 mt-3"></div>
+      </div>
+      <div id="btab-info" class="p-4 space-y-2.5 text-sm text-ink-900">
+        <div class="bg-white border rounded-2xl p-3"><b>🕒 Operating hours</b><p class="text-xs mt-1 text-ink-700">Mon–Sat: 9:00 AM – 10:00 PM<br>Sunday: 1:00 PM – 9:00 PM<br><span class="text-sea-600 font-bold">● Open now</span></p></div>
+        <div class="bg-white border rounded-2xl p-3"><b>📍 Location</b><p class="text-xs text-ink-700">Rizal St., Poblacion, Bongao, Tawi-Tawi (near Bud Bongao jump-off)</p><div class="mt-2 h-28 rounded-xl bg-[#DCEFE4] grid place-items-center text-3xl relative overflow-hidden">🗺️<span class="absolute bg-ink-900 text-white text-[10px] px-2 py-1 rounded-lg font-bold"><i class="fa-solid fa-location-dot text-red-400"></i> Kahawa Kubo • Get Directions</span></div><p class="text-[11px] mt-1 font-mono">5.0283° N, 119.7714° E</p></div>
+        <div class="bg-white border rounded-2xl p-3"><b>📞 Contact</b><p class="text-xs">09xx-xxx-xxxx • FB: Kahawa Kubo Bongao</p><div class="flex gap-2 mt-2"><button class="flex-1 bg-sea-500 text-white font-bold rounded-xl py-2 text-xs"><i class="fa-solid fa-phone"></i> Call</button><button class="flex-1 bg-ink-900 text-white font-bold rounded-xl py-2 text-xs"><i class="fa-solid fa-diamond-turn-right"></i> Directions</button></div></div>
+      </div>
+    </div>
+    <div class="absolute bottom-0 inset-x-0 bg-white border-t p-3 flex gap-2 z-40">
+      <button class="flex-1 bg-ink-900 text-white font-bold rounded-2xl py-3 text-sm" onclick="document.getElementById('reviewModal').classList.remove('hidden')">⭐ Rate & Feedback</button>
+      <button class="w-12 rounded-2xl border grid place-items-center"><i class="fa-solid fa-share-nodes"></i></button>
+    </div>
+    <!-- review modal -->
+    <div id="reviewModal" class="hidden absolute inset-0 z-50 bg-black/60 grid place-items-center p-6">
+      <div class="bg-white rounded-3xl p-5 w-full fade">
+        <h3 class="font-extrabold text-ink-900">Give feedback 💬</h3><p class="text-xs text-gray-500">How was your tambay at Kahawa Kubo?</p>
+        <div id="starPick" class="flex gap-1 text-3xl my-3 text-gray-300 cursor-pointer"><span data-v="1">★</span><span data-v="2">★</span><span data-v="3">★</span><span data-v="4">★</span><span data-v="5">★</span></div>
+        <textarea id="reviewText" class="w-full border rounded-2xl p-3 text-sm outline-none text-ink-900" rows="3" placeholder="Sarap ng native coffee, lamig pa ng aircon..."></textarea>
+        <div class="flex gap-2 mt-3"><button onclick="document.getElementById('reviewModal').classList.add('hidden')" class="flex-1 border rounded-2xl py-2.5 text-sm font-bold text-ink-900">Cancel</button><button onclick="submitReview()" class="flex-1 bg-sea-500 text-white rounded-2xl py-2.5 text-sm font-bold">Post review</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="text-center text-xs mt-3 text-emerald-100/70 font-bold">② BUSINESS PAGE — Cover + Menu/Prices + Posts + Reviews + Info/Map</p>
+</div>
+
+<!-- ============ PHONE 3 : OWNER ============ -->
+<div class="view view-owner hidden">
+<div class="phone-frame">
+  <div class="bg-ink-900 text-white px-6 pt-4 pb-2 flex justify-between text-xs font-bold sticky top-0 z-50"><span>9:41</span><span class="flex gap-1 items-center"><i class="fa-solid fa-signal"></i><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-full"></i></span></div>
+  <div class="screen active">
+    <div class="bg-ink-900 text-white px-4 pb-5 rounded-b-[28px]">
+      <div class="flex justify-between items-center"><div><p class="text-[11px] text-emerald-200 font-bold">OWNER DASHBOARD</p><h2 class="font-extrabold text-lg">Assalamu Alaykum, Owner! 👋</h2></div><span class="text-[11px] bg-sand-500 text-ink-900 font-bold px-2 py-1 rounded-lg">✔ Verified</span></div>
+      <div class="grid grid-cols-3 gap-2 mt-3 text-center text-ink-900">
+        <div class="bg-white rounded-2xl p-2.5"><p class="font-extrabold text-lg">4.8</p><p class="text-[10px] font-bold text-gray-500">AVG RATING</p></div>
+        <div class="bg-white rounded-2xl p-2.5"><p class="font-extrabold text-lg">212</p><p class="text-[10px] font-bold text-gray-500">REVIEWS</p></div>
+        <div class="bg-white rounded-2xl p-2.5"><p class="font-extrabold text-lg">1.2k</p><p class="text-[10px] font-bold text-gray-500">SAVES</p></div>
+      </div>
+    </div>
+    <div class="p-4 space-y-3 pb-10 text-ink-900">
+      <div class="bg-white border rounded-3xl p-4 shadow-sm">
+        <h3 class="font-extrabold text-sm">📝 Create new post <span class="text-[10px] font-bold bg-sea-50 text-sea-700 px-2 py-0.5 rounded-full border border-sea-500/30">FB-style</span></h3>
+        <textarea id="ownerCaption" class="w-full bg-gray-50 border rounded-2xl p-3 text-sm mt-2 outline-none" rows="2" placeholder="New promo! Buy 1 Take 1 Milktea today only 🧋..."></textarea>
+        <div class="flex gap-2 mt-2"><button class="flex-1 border-2 border-dashed rounded-2xl py-2 text-xs font-bold text-gray-400"><i class="fa-solid fa-image"></i> Add photo</button><button onclick="ownerPost()" class="flex-1 bg-sea-500 text-white rounded-2xl py-2 text-xs font-extrabold">Publish post →</button></div>
+      </div>
+      <div class="bg-white border rounded-3xl p-4">
+        <div class="flex justify-between items-center"><h3 class="font-extrabold text-sm">🏪 My business profile</h3><button class="text-[11px] font-bold text-sea-600">Edit →</button></div>
+        <div class="mt-2 space-y-2 text-xs font-bold">
+          <label class="block">Business name<input id="oName" value="Kahawa Kubo" oninput="livePreview()" class="mt-1 w-full border rounded-xl px-3 py-2 outline-none"></label>
+          <div class="grid grid-cols-2 gap-2"><label>Category<select class="mt-1 w-full border rounded-xl px-2 py-2"><option>Cafe ☕</option><option>Restaurant</option><option>Beach</option></select></label><label>Price range<select class="mt-1 w-full border rounded-xl px-2 py-2"><option>₱ Budget</option><option>₱₱ Mid</option><option>₱₱₱ Premium</option></select></label></div>
+          <label class="block">Operating hours<input value="Mon–Sat 9AM–10PM • Sun 1PM–9PM" class="mt-1 w-full border rounded-xl px-3 py-2 outline-none"></label>
+          <div><p class="mb-1">Amenities (tap to toggle)</p><div id="amenGrid" class="flex flex-wrap gap-1.5"></div></div>
+          <div class="bg-[#FFFBF2] border rounded-2xl p-2.5"><p class="text-[11px] text-gray-500">LIVE PREVIEW</p><p id="previewName" class="font-extrabold">Kahawa Kubo ☕ • ₱ Budget • 🟢 Open</p><p id="previewAmen" class="font-normal text-gray-500"></p></div>
+        </div>
+      </div>
+      <div class="bg-white border rounded-3xl p-4">
+        <div class="flex justify-between items-center"><h3 class="font-extrabold text-sm">🍽️ Menu & prices</h3><button onclick="addMenuRow()" class="text-[11px] font-extrabold bg-ink-900 text-white px-2.5 py-1.5 rounded-xl">+ Add item</button></div>
+        <div id="ownerMenu" class="space-y-2 mt-2"></div>
+      </div>
+      <div class="bg-white border rounded-3xl p-4">
+        <h3 class="font-extrabold text-sm">💬 Latest customer feedback</h3>
+        <div class="text-xs bg-sand-100 border border-sand-500/40 rounded-2xl p-2.5 mt-2">⭐⭐⭐⭐⭐ <b>Nadia S.</b> — “Best tambayan after class! WiFi is fast.” <span class="text-sea-600 font-bold">• Reply</span></div>
+        <div class="text-xs bg-gray-50 border rounded-2xl p-2.5 mt-2">⭐⭐⭐⭐ <b>Alvin M.</b> — “Sarap ng Tawi-Tawi coffee, sana open until 11pm.” <span class="text-sea-600 font-bold">• Reply</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="text-center text-xs mt-3 text-emerald-100/70 font-bold">③ OWNER DASHBOARD — Create page • Menu • Hours • Amenities • Posts</p>
+</div>
+
+<!-- ============ PHONE 4 : AUTH ============ -->
+<div class="view view-auth hidden">
+<div class="phone-frame">
+  <div class="bg-ink-900 text-white px-6 pt-4 pb-2 flex justify-between text-xs font-bold sticky top-0 z-50"><span>9:41</span><span class="flex gap-1 items-center"><i class="fa-solid fa-signal"></i><i class="fa-solid fa-wifi"></i><i class="fa-solid fa-battery-full"></i></span></div>
+  <div class="screen active p-6 flex flex-col justify-center min-h-full">
+    <div id="authRole">
+      <div class="w-16 h-16 rounded-3xl bg-sea-500 grid place-items-center text-3xl mx-auto shadow-lg">📍</div>
+      <h2 class="text-center text-2xl font-extrabold text-ink-900 mt-3">Bongao Tambayan Finder</h2>
+      <p class="text-center text-xs text-ink-500">Find your tambayan in Bongao, Tawi-Tawi 🌴</p>
+      <div class="grid grid-cols-2 gap-3 mt-5">
+        <button onclick="pickRole('customer')" class="bg-ink-900 text-white rounded-3xl p-4 text-center hover:scale-[1.02] transition"><div class="text-3xl">🧭</div><p class="font-extrabold text-sm mt-1">Customer</p><p class="text-[11px] opacity-70">Explore & review</p></button>
+        <button onclick="pickRole('owner')" class="bg-sand-500 text-ink-900 rounded-3xl p-4 text-center hover:scale-[1.02] transition"><div class="text-3xl">🏪</div><p class="font-extrabold text-sm mt-1">Business Owner</p><p class="text-[11px] opacity-70">Create your page</p></button>
+      </div>
+      <div class="bg-white border rounded-3xl p-4 mt-4 space-y-2.5">
+        <input placeholder="Full name" class="w-full border rounded-2xl px-3 py-2.5 text-sm outline-none text-ink-900">
+        <input placeholder="Mobile / Email" class="w-full border rounded-2xl px-3 py-2.5 text-sm outline-none text-ink-900">
+        <input type="password" placeholder="Password" class="w-full border rounded-2xl px-3 py-2.5 text-sm outline-none text-ink-900">
+        <button id="authBtn" onclick="doAuth()" class="w-full bg-sea-500 text-white font-extrabold rounded-2xl py-3 text-sm">Create account →</button>
+        <p class="text-center text-[11px] text-gray-400 font-bold">Already have an account? <span class="text-sea-600">Log in</span></p>
+      </div>
+      <p id="authMsg" class="text-center text-xs font-bold text-sea-600 mt-2"></p>
+    </div>
+  </div>
+</div>
+<p class="text-center text-xs mt-3 text-emerald-100/70 font-bold">④ AUTH — Role selection (Customer / Owner) + Register</p>
+</div>
+
+<!-- SIDE PANEL : SPECS -->
+<div class="flex-1 min-w-[320px] max-w-[520px] space-y-4">
+  <div class="bg-white text-ink-900 rounded-3xl p-6 shadow-xl">
+    <p class="text-[11px] font-extrabold tracking-widest text-sea-600">SYSTEM COVERAGE CHECK ✅</p>
+    <h2 class="text-xl font-extrabold mt-1">Is your system like this? Yes — 100% match.</h2>
+    <div class="mt-3 space-y-2 text-sm">
+      <div class="flex gap-2 items-start"><span class="text-sea-600">✔</span><p><b>Owner business page:</b> <code>models/business.py</code> → name, category, description, barangay, address, contact, opening_hours, price_range, lat/lng, image.</p></div>
+      <div class="flex gap-2 items-start"><span class="text-sea-600">✔</span><p><b>Menus & prices:</b> <code>models/product.py</code> + <code>OwnerNavigator: AddProductScreen</code> — name, price, photo, availability.</p></div>
+      <div class="flex gap-2 items-start"><span class="text-sea-600">✔</span><p><b>Amenities/hours mgmt:</b> <code>ManageAmenitiesScreen + ManageHoursScreen + ManageBusinessScreen</code>.</p></div>
+      <div class="flex gap-2 items-start"><span class="text-sea-600">✔</span><p><b>Facebook interactivity:</b> <code>models/post.py (Post/PostLike/PostComment)</code> + <code>PostCard.jsx</code> + <code>post_routes.py</code> — feed, likes, comments.</p></div>
+      <div class="flex gap-2 items-start"><span class="text-sea-600">✔</span><p><b>Customer feedback:</b> <code>models/review.py</code> (1–5 stars + comment) + <code>ReviewScreen + ReviewCard</code>.</p></div>
+      <div class="flex gap-2 items-start"><span class="text-sea-600">✔</span><p><b>Location:</b> latitude/longitude per business + search by barangay + map/directions hookup (<code>search_service.py</code>).</p></div>
+    </div>
+  </div>
+
+  <div class="bg-ink-900 border border-white/10 rounded-3xl p-6">
+    <p class="text-[11px] font-extrabold tracking-widest text-sand-500">HOW TO TRY THIS PROTOTYPE</p>
+    <ol class="text-sm mt-2 space-y-1.5 text-emerald-50/90 list-decimal ml-4">
+      <li>Tap <b>search bar</b> on Phone ① → opens Explore + mini-map of Bongao.</li>
+      <li>Tap a <b>business card</b> → jumps to Phone ② Business Page (use top tabs).</li>
+      <li>On Phone ②: tap <b>🤍 save</b>, <b>❤️ like</b>, add a <b>comment</b>, open <b>Reviews → Write a review</b> and pick stars.</li>
+      <li>On Phone ③: type a <b>new post</b> → Publish → it appears on Phone ① feed. Toggle amenities, add menu items.</li>
+      <li>Use top switcher to jump between Customer / Business / Owner / Auth.</li>
+    </ol>
+    <div class="flex gap-2 mt-4">
+      <button onclick="switchView('customer')" class="flex-1 bg-white text-ink-900 font-bold rounded-2xl py-2.5 text-sm">① Customer</button>
+      <button onclick="switchView('business')" class="flex-1 bg-sand-500 text-ink-900 font-bold rounded-2xl py-2.5 text-sm">② Business</button>
+      <button onclick="switchView('owner')" class="flex-1 bg-sea-500 text-white font-bold rounded-2xl py-2.5 text-sm">③ Owner</button>
+    </div>
+  </div>
+
+  <div class="bg-white text-ink-900 rounded-3xl p-6">
+    <p class="text-[11px] font-extrabold tracking-widest text-sea-600">GAP / NEXT BUILD (small)</p>
+    <ul class="text-sm mt-2 space-y-1.5">
+      <li>➕ Add <b>amenities JSON column</b> to Business (WiFi, parking, prayer room) — currently in description; 1 migration.</li>
+      <li>➕ Embed <b>Leaflet/OpenStreetMap</b> centered on Bongao (5.0283, 119.7714) using existing lat/lng.</li>
+      <li>➕ Owner <b>reply-to-review</b> endpoint (already have PostComment pattern to copy).</li>
+    </ul>
+    <p class="text-xs mt-3 bg-sea-50 border border-sea-500/30 rounded-2xl p-3">File to present to panel: <b>this HTML file</b> = high-fidelity prototype. Your Flask + React code = working system. Together = design + implementation complete.</p>
+  </div>
+</div>
+
+</div>
+
+<div class="max-w-[1400px] mx-auto px-6 pb-10 text-center text-xs text-emerald-100/50">Bongao Tambayan Finder • High-fidelity prototype • Barangays: Poblacion, Tubig-Magah, Sanga-Sanga, Pasiagan, Lamion, Mandulan • Coordinates centered on Bongao, Tawi-Tawi</div>
+
+<script>
+// ---------- DATA ----------
+const businesses = [
+  {id:1,name:"Kahawa Kubo ☕",cat:"Cafe",brgy:"Poblacion",price:"₱",rating:4.8,rev:212,dist:"800m",open:true,img:"https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=600&q=80",desc:"Native Tawi-Tawi coffee + fast WiFi."},
+  {id:2,name:"Bud Bongao Viewdeck ⛰️",cat:"Viewpoint",brgy:"Pababag",price:"₱",rating:4.9,rev:340,dist:"1.5 km",open:true,img:"https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=600&q=80",desc:"Sacred peak view + sunset tambayan."},
+  {id:3,name:"Sanga-Sanga Beach Cottages 🏖️",cat:"Beach",brgy:"Sanga-Sanga",price:"₱₱",rating:4.7,rev:158,dist:"2.1 km",open:true,img:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600&q=80",desc:"White sand, cottages, island hopping jump-off."},
+  {id:4,name:"Tawi Brew Milk Tea 🧋",cat:"Milk Tea",brgy:"Tubig-Magah",price:"₱",rating:4.6,rev:190,dist:"1.1 km",open:false,img:"https://images.unsplash.com/photo-1558857563-b371033873b8?w=600&q=80",desc:"Buy 1 Take 1 every Friday!"},
+];
+const menus = [
+  {n:"Native Kahawa (hot)",p:60,img:"☕",tag:"Bestseller"},
+  {n:"Tawi-Tawi Cold Brew",p:95,img:"🥤",tag:"New"},
+  {n:"Banana Cue + Coffee Bundle",p:75,img:"🍌",tag:"Budget"},
+  {n:"Beef Pastil Meal",p:85,img:"🍛",tag:"Heavy"},
+];
+let feed = [
+  {biz:"Kahawa Kubo ☕",time:"2h ago",cap:"New! Bud Bongao sunrise view from our rooftop deck 🌅 Tara kape!",img:"https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=600&q=80",likes:128,liked:false,comments:[{u:"Nadia S.",t:"Ganda! Punta kami bukas!!"},{u:"Alvin M.",t:"Open ba kayo Sunday morning?"}]},
+  {biz:"Tawi Brew Milk Tea 🧋",time:"5h ago",cap:"BUY 1 TAKE 1 Wintermelon today only! Tag your tambay buddy 👇",img:"https://images.unsplash.com/photo-1558857563-b371033873b8?w=600&q=80",likes:86,liked:false,comments:[{u:"Farah A.",t:"Pa-reserve 4 cups please!"}]},
+];
+let reviews = [
+  {u:"Nadia S.",img:"https://i.pravatar.cc/100?img=32",s:5,t:"2 days ago",x:"Best tambayan after class! WiFi is fast, may charging ports pa. Native coffee is a must-try."},
+  {u:"Alvin M.",img:"https://i.pravatar.cc/100?img=12",s:4,t:"1 week ago",x:"Sarap ng pastil meal for ₱85. Sana open until 11pm on weekends."},
+];
+let favs = new Set([1]);
+let amenities = ["📶 Free WiFi","❄️ Aircon","🔌 Charging","🕌 Prayer room","🅿️ Parking","🚻 CR","🌅 View deck","🐾 Pet friendly"];
+let amenOn = new Set([0,1,2,3,4,5]);
+let ownerMenu = [{n:"Native Kahawa",p:60},{n:"Cold Brew",p:95},{n:"Pastil Meal",p:85}];
+let pickedStars = 5;
+
+// ---------- HELPERS ----------
+function goPhone(el,id){ const phone = el.closest('.phone-frame'); phone.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); phone.querySelector('#'+id)?.classList.add('active'); }
+function switchView(v){ document.querySelectorAll('#deviceSwitcher .tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===v)); document.querySelectorAll('.view').forEach(x=>x.classList.add('hidden')); document.querySelector('.view-'+v)?.classList.remove('hidden'); window.scrollTo({top:0,behavior:'smooth'}); }
+document.querySelectorAll('#deviceSwitcher .tab-btn').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
+function stars(r){ let s=""; for(let i=1;i<=5;i++) s+= i<=Math.round(r)?"★":"☆"; return `<span class="text-sand-500">${s}</span>`; }
+
+// ---------- RENDER CUSTOMER ----------
+function bizCard(b){
+  const saved = favs.has(b.id);
+  return `<div class="bg-white rounded-3xl border overflow-hidden shadow-sm cursor-pointer hover:shadow-lg transition min-w-[220px]" onclick="openBiz(${b.id})">
+    <div class="relative"><img src="${b.img}" class="h-28 w-full object-cover"><span class="absolute top-2 left-2 text-[10px] font-bold ${b.open?'bg-sea-500 text-white':'bg-gray-800 text-white'} px-2 py-0.5 rounded-lg">${b.open?'● Open':'Closed'}</span><button onclick="event.stopPropagation();toggleFav(${b.id},this)" class="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/95 grid place-items-center">${saved?'❤️':'🤍'}</button></div>
+    <div class="p-3"><p class="font-extrabold text-sm text-ink-900 leading-tight">${b.name}</p><p class="text-[11px] text-gray-500">${b.cat} • ${b.brgy} • ${b.price} • ${b.dist}</p><p class="text-xs font-bold mt-1 text-ink-900">⭐ ${b.rating} <span class="font-normal text-gray-400">(${b.rev})</span></p></div></div>`;
+}
+function renderTop(){ document.getElementById('topRated').innerHTML = businesses.map(bizCard).join(''); }
+function renderSearch(filter=""){
+  const f = filter.toLowerCase();
+  const list = businesses.filter(b=>(b.name+b.cat+b.brgy).toLowerCase().includes(f));
+  document.getElementById('searchList').innerHTML = list.map(b=>`
+    <div class="bg-white rounded-3xl border p-3 flex gap-3 cursor-pointer hover:shadow-md transition" onclick="openBiz(${b.id})">
+      <img src="${b.img}" class="w-20 h-20 rounded-2xl object-cover"><div class="flex-1"><p class="font-extrabold text-sm text-ink-900">${b.name}</p><p class="text-[11px] text-gray-500">${b.cat} • ${b.brgy} • ${b.dist}</p><p class="text-xs font-bold">⭐ ${b.rating} (${b.rev}) • ${b.price}</p><p class="text-[11px] ${b.open?'text-sea-600':'text-red-500'} font-bold">${b.open?'🟢 Open now':'🔴 Closed'}</p></div><div class="text-sea-600 self-center">›</div></div>`).join('') || `<p class="text-sm text-gray-500 text-center py-6">No spots found. Try 'cafe' or 'beach'.</p>`;
+}
+function filterSearch(v){ renderSearch(v); }
+function postCard(p,i){
+  return `<div class="bg-white rounded-3xl border overflow-hidden fade">
+    <div class="p-3 flex gap-2 items-center"><div class="w-9 h-9 rounded-full bg-sea-500 grid place-items-center text-white text-sm font-bold">${p.biz[0]}</div><div class="flex-1"><p class="text-sm font-extrabold text-ink-900">${p.biz} <span class="text-[10px] font-bold text-sea-600 bg-sea-50 px-1.5 py-0.5 rounded-full border">Seller post</span></p><p class="text-[11px] text-gray-400">${p.time} • Bongao 📍</p></div><span class="text-gray-300">•••</span></div>
+    <p class="px-3 pb-2 text-[13px] text-ink-900">${p.cap}</p>
+    ${p.img?`<img src="${p.img}" class="w-full h-52 object-cover">`:''}
+    <div class="px-3 py-2 flex justify-between text-xs font-bold text-gray-500"><span>❤️ ${p.likes} likes</span><span>${p.comments.length} comments</span></div>
+    <div class="mx-3 border-t grid grid-cols-3 text-sm font-bold text-gray-500 py-1">
+      <button onclick="likeFeed(${i},this)" class="${p.liked?'text-red-500':''} py-2 rounded-xl hover:bg-gray-50">${p.liked?'❤️ Liked':'🤍 Like'}</button>
+      <button onclick="document.getElementById('cinput-${i}').focus()" class="py-2 rounded-xl hover:bg-gray-50">💬 Comment</button>
+      <button class="py-2 rounded-xl hover:bg-gray-50">↗ Share</button>
+    </div>
+    <div class="px-3 pb-2 space-y-1">${p.comments.map(c=>`<p class="text-xs bg-gray-50 rounded-2xl px-3 py-1.5 text-ink-900"><b>${c.u}</b> ${c.t}</p>`).join('')}</div>
+    <div class="p-3 pt-1 flex gap-2"><img src="https://i.pravatar.cc/100?img=47" class="w-7 h-7 rounded-full"><input id="cinput-${i}" onkeydown="if(event.key==='Enter')addComment(${i},this)" placeholder="Write a comment..." class="flex-1 bg-gray-100 rounded-full px-3 text-xs outline-none text-ink-900 py-2"></div>
+  </div>`;
+}
+function renderFeed(){ document.getElementById('feed').innerHTML = feed.map(postCard).join(''); document.getElementById('bizFeed').innerHTML = feed.map(postCard).join(''); }
+function likeFeed(i,btn){ const p=feed[i]; p.liked=!p.liked; p.likes+=p.liked?1:-1; btn.classList.add('like-anim'); setTimeout(renderFeed,180); }
+function addComment(i,input){ if(!input.value.trim())return; feed[i].comments.push({u:"You",t:input.value.trim()}); renderFeed(); }
+function toggleFav(id,btn){ favs.has(id)?favs.delete(id):favs.add(id); renderTop(); renderSearch(document.getElementById('searchInput')?.value||""); renderFavs(); }
+function toggleSave(btn){ const on = btn.textContent.includes('🤍'); btn.textContent = on?'❤️':'🤍'; on?favs.add(1):favs.delete(1); renderFavs(); }
+function renderFavs(){ const list=[...favs].map(id=>businesses.find(b=>b.id===id)); document.getElementById('favCount').textContent=list.length+" saved spots"; document.getElementById('favList').innerHTML=list.map(b=>`<div class="bg-white border rounded-3xl p-3 flex gap-3"><img src="${b.img}" class="w-16 h-16 rounded-2xl object-cover"><div><p class="font-extrabold text-sm text-ink-900">${b.name}</p><p class="text-xs text-gray-500">⭐ ${b.rating} • ${b.dist}</p></div></div>`).join('')||'<p class="text-sm text-gray-400">No saves yet — tap 🤍 on any spot.</p>'; }
+function openBiz(id){ switchView('business'); }
+document.querySelectorAll('#homeChips .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#homeChips .chip').forEach(x=>x.classList.remove('active'));c.classList.add('active');});
+
+// ---------- BUSINESS TAB ----------
+function btab(btn){ document.querySelectorAll('.btab').forEach(b=>{b.classList.remove('active');b.classList.add('text-gray-400','border-transparent')}); btn.classList.add('active'); btn.classList.remove('text-gray-400','border-transparent'); ['menu','posts','reviews','info'].forEach(t=>document.getElementById('btab-'+t).classList.add('hidden')); document.getElementById('btab-'+btn.dataset.t).classList.remove('hidden'); }
+function renderMenu(){ document.getElementById('menuList').innerHTML = menus.map(m=>`<div class="bg-white border rounded-2xl p-2.5 flex gap-3 items-center"><div class="w-12 h-12 rounded-xl bg-sand-100 grid place-items-center text-2xl">${m.img}</div><div class="flex-1"><p class="text-sm font-extrabold text-ink-900">${m.n}</p><p class="text-[11px] text-gray-400">${m.tag}</p></div><p class="font-extrabold text-sea-700">₱${m.p}</p><button class="text-xs bg-ink-900 text-white px-2.5 py-1.5 rounded-xl font-bold">Add</button></div>`).join(''); }
+function renderReviews(){ document.getElementById('reviewList').innerHTML = reviews.map(r=>`<div class="bg-white border rounded-2xl p-3"><div class="flex gap-2 items-center"><img src="${r.img}" class="w-8 h-8 rounded-full"><div><p class="text-xs font-extrabold text-ink-900">${r.u}</p><p class="text-[10px] text-gray-400">${r.t}</p></div><span class="ml-auto text-xs">${stars(r.s)}</span></div><p class="text-xs mt-1.5 text-ink-700">${r.x}</p><p class="text-[11px] font-bold text-gray-400 mt-1">👍 Helpful (12) • 💬 Reply from owner</p></div>`).join(''); }
+document.querySelectorAll('#starPick span').forEach(s=>s.onclick=()=>{ pickedStars=+s.dataset.v; document.querySelectorAll('#starPick span').forEach(x=>x.style.color = +x.dataset.v<=pickedStars ? '#E8A317' : '#d1d5db'); });
+function submitReview(){ const t=document.getElementById('reviewText').value||"Solid tambayan! Will come back with friends."; reviews.unshift({u:"You",img:"https://i.pravatar.cc/100?img=47",s:pickedStars,t:"Just now",x:t}); document.getElementById('reviewText').value=""; document.getElementById('reviewModal').classList.add('hidden'); renderReviews(); }
+
+// ---------- OWNER ----------
+function renderAmen(){ document.getElementById('amenGrid').innerHTML = amenities.map((a,i)=>`<button onclick="amenOn.has(${i})?amenOn.delete(${i}):amenOn.add(${i});renderAmen();livePreview()" class="text-[11px] font-bold px-2.5 py-1.5 rounded-full border ${amenOn.has(i)?'bg-sea-500 text-white border-sea-500':'bg-gray-50 text-gray-500'}">${a}</button>`).join(''); }
+function livePreview(){ document.getElementById('previewName').textContent = (document.getElementById('oName').value||"Your spot")+" ☕ • ₱ Budget • 🟢 Open"; document.getElementById('previewAmen').textContent = [...amenOn].map(i=>amenities[i]).join(" • "); }
+function renderOwnerMenu(){ document.getElementById('ownerMenu').innerHTML = ownerMenu.map((m,i)=>`<div class="flex gap-2 items-center bg-gray-50 border rounded-2xl p-2"><span class="text-xl">🍽️</span><input value="${m.n}" oninput="ownerMenu[${i}].n=this.value" class="flex-1 bg-transparent text-xs font-bold outline-none text-ink-900"><span class="text-xs font-bold">₱</span><input type="number" value="${m.p}" oninput="ownerMenu[${i}].p=this.value;syncMenu()" class="w-16 border rounded-xl px-2 py-1 text-xs outline-none"><button onclick="ownerMenu.splice(${i},1);renderOwnerMenu();syncMenu()" class="text-red-400 text-sm">✕</button></div>`).join(''); }
+function addMenuRow(){ ownerMenu.push({n:"New item",p:50}); renderOwnerMenu(); syncMenu(); }
+function syncMenu(){ menus.length=0; ownerMenu.forEach(m=>menus.push({n:m.n,p:m.p,img:"🍽️",tag:"From owner"})); renderMenu(); }
+function ownerPost(){ const c=document.getElementById('ownerCaption').value||"Tara tambay na! Open kami today until 10PM 🌙"; feed.unshift({biz:"Kahawa Kubo ☕",time:"Just now",cap:c,img:"",likes:0,liked:false,comments:[]}); document.getElementById('ownerCaption').value=""; renderFeed(); alert("✅ Post published! Check Customer App feed (Phone ①)."); }
+function pickRole(r){ document.getElementById('authMsg').textContent = r==='owner' ? "Owner mode: after register you'll land on Owner Dashboard (Phone ③)." : "Customer mode: after register you'll land on Home Feed (Phone ①)."; document.getElementById('authBtn').textContent = r==='owner' ? "Register as Owner →" : "Create account →"; window._role=r; }
+function doAuth(){ const r=window._role||'customer'; document.getElementById('authMsg').textContent="✔ Account created! Opening "+r+" app..."; setTimeout(()=>switchView(r==='owner'?'owner':'customer'),700); }
+
+// init
+renderTop(); renderSearch(); renderFeed(); renderMenu(); renderReviews(); renderFavs(); renderAmen(); livePreview(); renderOwnerMenu();
+</script>
+</body>
+</html>

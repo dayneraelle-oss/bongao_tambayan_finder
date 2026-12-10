@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Owner Dashboard — Bongao Tambayan Finder{% endblock %}
+{% block content %}
+<h1>Owner Dashboard</h1>
+<p id="who"></p>
+
+<h2>1. Create business profile</h2>
+<form id="biz-form" enctype="multipart/form-data">
+  <input name="name" placeholder="Business name*" required>
+  <select name="category" required>
+    <option value="">Category*</option>
+    <option>cafe</option><option>restaurant</option><option>carinderia</option>
+    <option>milk-tea</option><option>bakeshop</option><option>beach</option>
+    <option>park</option><option>viewpoint</option><option>market</option><option>other</option>
+  </select>
+  <textarea name="description" placeholder="Description"></textarea>
+  <input name="barangay" placeholder="Barangay (e.g. Poblacion)">
+  <input name="address" placeholder="Street / landmark address">
+  <input name="contact" placeholder="Contact (phone/FB)">
+  <input name="opening_hours" placeholder="Opening hours (e.g. 8am–9pm)">
+  <select name="price_range"><option value="₱">₱ budget</option><option value="₱₱">₱₱ mid</option><option value="₱₱₱">₱₱₱ premium</option></select>
+  <input name="latitude" type="number" step="any" placeholder="Latitude (optional)">
+  <input name="longitude" type="number" step="any" placeholder="Longitude (optional)">
+  <label>Photo: <input name="image" type="file" accept="image/*"></label>
+  <button>Create spot</button>
+</form>
+<p id="biz-msg"></p>
+
+<h2>2. My spots — add products &amp; prices</h2>
+<div id="mine"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+requireAuth();
+(async () => {
+  const me = await apiAuth('/api/auth/me');
+  document.getElementById('who').textContent =
+    me.status === 'success' ? `Logged in as ${me.data.name} (${me.data.role})` : 'Not logged in';
+
+  document.getElementById('biz-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await apiAuth('/api/businesses', {method: 'POST', body: new FormData(e.target)});
+    document.getElementById('biz-msg').textContent = res.message;
+    if (res.status === 'success') { e.target.reset(); loadMine(); }
+  });
+
+  window.loadMine = async () => {
+    const res = await apiAuth('/api/businesses/mine');
+    const box = document.getElementById('mine');
+    if (res.status !== 'success' || !res.data.length) { box.innerHTML = '<p>No spots yet — create one above.</p>'; return; }
+    box.innerHTML = res.data.map(b => `
+      <div class="card">
+        ${b.image ? `<img src="/${b.image}" alt="">` : ''}
+        <h3><a href="/business/${b.id}">${escapeHTML(b.name)}</a> ★ ${b.avg_rating} (${b.total_reviews})</h3>
+        <p>${escapeHTML(b.category)} · ${escapeHTML(b.barangay || '')} · ${escapeHTML(b.price_range || '')}</p>
+        <form onsubmit="return addProduct(event, ${b.id})">
+          <b>Add product:</b>
+          <input name="name" placeholder="e.g. Milk Tea" required>
+          <input name="price" type="number" step="any" min="0" placeholder="Price ₱" required>
+          <input name="description" placeholder="Description">
+          <input name="image" type="file" accept="image/*">
+          <button>Add</button>
+        </form>
+      </div>`).join('');
+  };
+  window.addProduct = async (e, bid) => {
+    e.preventDefault();
+    const res = await apiAuth(`/api/businesses/${bid}/products`, {method: 'POST', body: new FormData(e.target)});
+    alert(res.message);
+    if (res.status === 'success') e.target.reset();
+    return false;
+  };
+  loadMine();
+})();
+</script>
+{% endblock %}

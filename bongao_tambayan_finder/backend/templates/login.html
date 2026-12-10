@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Login — Bongao Tambayan Finder{% endblock %}
+{% block content %}
+<h1>Login</h1>
+<form id="login-form">
+  <input name="email" type="email" placeholder="Email" required>
+  <input name="password" type="password" placeholder="Password" required>
+  <button>Login</button>
+</form>
+<p id="msg"></p>
+<p>No account? <a href="/register">Register</a></p>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  const res = await api('/api/auth/login', {method: 'POST', body: JSON.stringify(body)});
+  const el = document.getElementById('msg');
+  if (res.status === 'success') {
+    saveSession(res.data.token, res.data.user);
+    el.textContent = 'Logged in! Redirecting...';
+    location.href = res.data.user.role === 'owner' ? '/dashboard' : '/home';
+  } else el.textContent = res.message;
+});
+</script>
+{% endblock %}

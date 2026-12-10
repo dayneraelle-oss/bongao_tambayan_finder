@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Bongao Tambayan Finder{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<nav>
+  <a class="brand" href="/home">Bongao Tambayan Finder</a>
+  <span>
+    <a href="/home">Browse</a>
+    <a href="/dashboard">Owner Dashboard</a>
+    <a href="/login" id="nav-login">Login</a>
+    <a href="/register" id="nav-register">Register</a>
+    <a href="#" id="nav-logout" style="display:none">Logout (<span id="nav-user"></span>)</a>
+  </span>
+</nav>
+<main>{% block content %}{% endblock %}</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

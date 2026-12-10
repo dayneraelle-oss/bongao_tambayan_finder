@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Local config / secrets
+.env
+
+# Database and backups
+tambayan.db
+*.db
+backups/
+
+# Uploaded media (keep the folder, ignore contents)
+backend/uploads/business_images/*
+backend/uploads/business_photos/*
+backend/uploads/product_images/*
+backend/uploads/post_images/*
+!backend/uploads/business_images/.gitkeep
+!backend/uploads/business_photos/.gitkeep
+!backend/uploads/product_images/.gitkeep
+!backend/uploads/post_images/.gitkeep
+
+# Node / frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Tooling / OS
+.pytest_cache/
+.coverage
+.DS_Store
+Thumbs.db
+*.log

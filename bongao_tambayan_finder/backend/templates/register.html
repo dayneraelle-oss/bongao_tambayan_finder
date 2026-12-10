@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Register — Bongao Tambayan Finder{% endblock %}
+{% block content %}
+<h1>Create account</h1>
+<p>Business owners: choose role <b>owner</b> so you can add your spot on the dashboard.</p>
+<form id="reg-form">
+  <input name="name" placeholder="Full name" required minlength="2">
+  <input name="email" type="email" placeholder="Email" required>
+  <input name="password" type="password" placeholder="Password (min 6)" required minlength="6">
+  <select name="role">
+    <option value="user">Customer (user)</option>
+    <option value="owner">Business owner</option>
+  </select>
+  <button>Register</button>
+</form>
+<p id="msg"></p>
+<p>Have an account? <a href="/login">Login</a></p>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('reg-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  const res = await api('/api/auth/register', {method: 'POST', body: JSON.stringify(body)});
+  const el = document.getElementById('msg');
+  if (res.status === 'success') {
+    saveSession(res.data.token, res.data.user);
+    el.textContent = 'Registered! Redirecting...';
+    location.href = res.data.user.role === 'owner' ? '/dashboard' : '/home';
+  } else el.textContent = res.message;
+});
+</script>
+{% endblock %}

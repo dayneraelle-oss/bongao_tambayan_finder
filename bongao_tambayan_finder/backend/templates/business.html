@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Spot — Bongao Tambayan Finder{% endblock %}
+{% block content %}
+<div id="detail"></div>
+<h2>Reviews</h2>
+<div id="reviews"></div>
+<form id="rev-form">
+  <select name="rating"><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select>
+  <input name="comment" placeholder="Write a review...">
+  <button>Submit (login required)</button>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+const BID = {{ business_id }};
+(async () => {
+  const b = await api(`/api/businesses/${BID}`);
+  if (b.status !== 'success') { document.getElementById('detail').textContent = b.message; return; }
+  const d = b.data;
+  document.getElementById('detail').innerHTML = `
+    ${d.image ? `<img class="hero" src="/${d.image}">` : ''}
+    <h1>${escapeHTML(d.name)} ★ ${d.avg_rating} (${d.total_reviews})</h1>
+    <p>${escapeHTML(d.category)} · ${escapeHTML(d.barangay || '')} · ${escapeHTML(d.price_range || '')}</p>
+    <p>${escapeHTML(d.description || '')}</p>
+    <p>${escapeHTML(d.address || '')} ${escapeHTML(d.contact || '')} ${escapeHTML(d.opening_hours || '')}</p>
+    <button onclick="toggleFav(${d.id})">♥ Save / Unsave</button>
+    <h2>Menu / Products</h2>
+    <div class="grid">${(d.products || []).map(p =>
+      `<div class="card">${p.image ? `<img src="/${p.image}">` : ''}<b>${escapeHTML(p.name)}</b> — ₱${p.price}</div>`).join('') || '<p>No products yet.</p>'}</div>`;
+  const r = await api(`/api/businesses/${BID}/reviews`);
+  document.getElementById('reviews').innerHTML =
+    (r.data || []).map(x => `<p><b>${escapeHTML(x.user_name || 'User')}</b> ${x.rating}★ — ${escapeHTML(x.comment || '')}</p>`).join('') || '<p>No reviews yet.</p>';
+  document.getElementById('rev-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!token()) { location.href = '/login'; return; }
+    const body = Object.fromEntries(new FormData(e.target));
+    body.rating = parseInt(body.rating);
+    const res = await apiAuth(`/api/businesses/${BID}/reviews`, {method: 'POST', body: JSON.stringify(body)});
+    alert(res.message); location.reload();
+  });
+})();
+async function toggleFav(id) {
+  if (!token()) { location.href = '/login'; return; }
+  const res = await apiAuth(`/api/businesses/${id}/favorite`, {method: 'POST'});
+  alert(res.message);
+}
+</script>
+{% endblock %}

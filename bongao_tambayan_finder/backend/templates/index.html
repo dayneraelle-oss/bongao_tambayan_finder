@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Browse — Bongao Tambayan Finder{% endblock %}
+{% block content %}
+<h1>Find your tambayan in Bongao</h1>
+<form id="search-form">
+  <input name="q" placeholder="Search cafes, beaches...">
+  <select name="category" id="cat-select"><option value="">All categories</option></select>
+  <input name="barangay" placeholder="Barangay">
+  <select name="sort_by">
+    <option value="rating">Top rated</option>
+    <option value="newest">Newest</option>
+    <option value="favorites">Most saved</option>
+    <option value="name">Name A–Z</option>
+  </select>
+  <button>Search</button>
+</form>
+<div id="results" class="grid"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(async () => {
+  const cats = await api('/api/businesses/categories');
+  (cats.data.categories || []).forEach(c => {
+    const o = document.createElement('option');
+    o.value = o.textContent = c;
+    document.getElementById('cat-select').appendChild(o);
+  });
+  async function run(e) {
+    if (e) e.preventDefault();
+    const q = new URLSearchParams(new FormData(document.getElementById('search-form'))).toString();
+    const res = await api('/api/businesses/search?' + q);
+    document.getElementById('results').innerHTML = res.data.items.map(cardHTML).join('') || '<p>No spots found.</p>';
+  }
+  document.getElementById('search-form').addEventListener('submit', run);
+  run();
+})();
+</script>
+{% endblock %}
