@@ -59,8 +59,8 @@ def create_business(data: dict, owner_id: int, image_file=None, base_dir: str = 
         return {"status": "error", "message": err, "data": None}, 400
     b = Business(owner_id=owner_id,
                  municipality=data.get("municipality") or "Bongao",
-                 is_approved=is_admin,
-                 is_verified=False)
+is_approved=True,
+is_verified=False)
     _apply_fields(b, data)
     if image_file and getattr(image_file, "filename", ""):
         try:
