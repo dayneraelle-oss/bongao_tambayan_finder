@@ -93,7 +93,11 @@ def create_app(base_dir: str | None = None) -> Flask:
     ensure_upload_dirs(base_dir)
     init_db(app)
     jwt.init_app(app)
-    cors_origins = app.config["CORS_ALLOWED_ORIGINS"] or "*"
+    cors_origins = [
+        "https://bongao-tambayan-finder.vercel.app",
+        "https://bongao-tambayan-finder-5fuibqkk4-dayne-raelle.vercel.app",
+        "https://bongao-tambayan-finder-git-main-dayne-raelle.vercel.app",
+    ]
     CORS(app, resources={r"/api/*": {"origins": cors_origins}})
 
     @jwt.token_in_blocklist_loader
