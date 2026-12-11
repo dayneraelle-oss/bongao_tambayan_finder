@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { API, API_BASE_URL } from '../constants/apiUrls.js';
+import { appPath } from '../utils/appBase.js';
 
 const api = axios.create({ baseURL: API_BASE_URL });
 
@@ -52,7 +53,7 @@ api.interceptors.response.use(
       localStorage.removeItem('tf_refresh');
       localStorage.removeItem('tf_user');
       if (!window.location.pathname.includes('/auth/login')) {
-        window.location.assign('/app/auth/login');
+        window.location.assign(appPath('/auth/login'));
       }
       return Promise.reject(error);
     }

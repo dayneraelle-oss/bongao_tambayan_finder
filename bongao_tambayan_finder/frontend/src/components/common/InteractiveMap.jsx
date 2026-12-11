@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
 import { categoryLabel } from '../../constants/catalog.js';
+import { appPath } from '../../utils/appBase.js';
 
 const DEFAULT_CENTER = [5.029, 119.773];
 
@@ -14,7 +15,7 @@ function popupHtml(spot) {
       <b>${escapeHtml(spot.name)}</b>
       <div>${escapeHtml(categoryLabel(spot.category))} - ${escapeHtml(spot.barangay || '')}</div>
       <div>Rating ${Number(spot.avg_rating || 0).toFixed(1)} - Views ${spot.view_count || 0}</div>
-      <a href="/app/business/${encodeURIComponent(spot.id)}">View spot</a>
+      <a href="${escapeHtml(appPath(`/business/${encodeURIComponent(spot.id)}`))}">View spot</a>
     </div>`;
 }
 

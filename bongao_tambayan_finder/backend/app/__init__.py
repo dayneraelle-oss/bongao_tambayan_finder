@@ -251,6 +251,15 @@ def create_app(base_dir: str | None = None) -> Flask:
         # Client-side route -> let React Router handle it.
         return send_from_directory(dist_dir, "index.html")
 
+    @app.get("/assets/<path:filename>")
+    def spa_assets(filename: str):
+        # The Vite build references assets from the site root (/assets/...), so
+        # serve them even when the SPA itself is mounted under /app. This also
+        # keeps the same build working on root-hosted static hosts (e.g. Vercel).
+        if not os.path.isfile(spa_index):
+            return redirect("/home")
+        return send_from_directory(os.path.join(dist_dir, "assets"), filename)
+
     @app.get("/uploads/<path:filename>")
     def uploads(filename: str):
         return send_from_directory(os.path.join(base_dir, "uploads"), filename)

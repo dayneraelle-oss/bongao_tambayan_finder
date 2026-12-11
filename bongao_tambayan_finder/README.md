@@ -20,25 +20,29 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-# demo data (12 spots, users, reviews, posts)
-python seed.py --reset
+# configure the environment, then edit DATABASE_URL / JWT_SECRET_KEY
+Copy-Item .env.example .env
 
-# backend (serves built SPA)
-python run_noreload.py
-# open http://127.0.0.1:5000
+# create the first admin (admins cannot self-register through the UI)
+python create_admin.py --email admin@example.com --password "change-me"
 
-# frontend hot-reload dev (optional, from the project root)
+# build the SPA, then serve the whole app from Flask
 cd ../frontend
 npm install
-npm run dev
+npm run build
+cd ../backend
+python run_noreload.py
+# open http://127.0.0.1:5000  (redirects to /app)
 ```
 
-Build the frontend before using Flask `/app`:
+Optional frontend hot-reload while developing (API is proxied to Flask on
+port 5000):
 
 ```powershell
 # from the project root
 cd frontend
-npm run build
+npm run dev
+# open http://localhost:5173
 ```
 
 ## Configuration
@@ -54,13 +58,18 @@ Frontend (optional): copy `frontend/.env.example` to `frontend/.env`:
 
 - `VITE_API_BASE_URL` - API base URL (leave empty for same-origin/Vite proxy)
 
-## Demo accounts (`python seed.py --reset`)
+## Admin account
 
-| Role  | Email                  | Password  |
-|-------|------------------------|-----------|
-| Admin | admin@tambayan.local   | admin123  |
-| Owner | owner@tambayan.local   | owner123  |
-| User  | user@tambayan.local    | user123   |
+Admins cannot self-register via the public UI. Bootstrap the first one with the
+CLI (re-running it promotes an existing account or resets the password):
+
+```powershell
+# from backend/
+python create_admin.py --email admin@example.com --password "change-me"
+```
+
+New listings submitted by owners are pending until an admin approves them from
+the admin dashboard.
 
 ## Features
 
@@ -135,7 +144,7 @@ backend/              all Python backend code in one folder
   utils/              constants, validators, response helpers
   templates/static/   legacy server-rendered pages
   uploads/            uploaded images
-  seed.py             demo data generator
+  create_admin.py    create or promote an admin account
   backup.py           timestamped SQL dump CLI (SQLite or Postgres)
   tests/              API integration tests
 frontend/             React SPA (Vite)
