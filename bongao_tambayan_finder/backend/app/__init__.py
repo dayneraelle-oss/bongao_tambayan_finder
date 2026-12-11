@@ -13,6 +13,7 @@ import secrets
 from datetime import datetime, timedelta
 
 from flask import Flask, jsonify, redirect, request, send_from_directory
+from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from werkzeug.exceptions import HTTPException
 
@@ -92,6 +93,8 @@ def create_app(base_dir: str | None = None) -> Flask:
     ensure_upload_dirs(base_dir)
     init_db(app)
     jwt.init_app(app)
+    cors_origins = app.config["CORS_ALLOWED_ORIGINS"] or "*"
+    CORS(app, resources={r"/api/*": {"origins": cors_origins}})
 
     @jwt.token_in_blocklist_loader
     def check_revoked(jwt_header, jwt_payload):
