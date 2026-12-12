@@ -64,7 +64,7 @@ function HoursForm({ id, biz }) {
           {WEEKDAYS.map(([day, label]) => (
             <div key={day} className="search-row wrap">
               <label className="inline-field">{label}
-                <select value={hours[day].mode} onChange={(e) => setDay(day, 'mode', e.target.value)}>
+                <select aria-label={label} value={hours[day].mode} onChange={(e) => setDay(day, 'mode', e.target.value)}>
                   <option value="unknown">Not set</option>
                   <option value="closed">Closed</option>
                   <option value="timed">Set times</option>

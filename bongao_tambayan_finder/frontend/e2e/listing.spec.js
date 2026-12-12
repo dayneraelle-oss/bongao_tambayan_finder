@@ -22,7 +22,7 @@ test('owner sets weekly hours, admin approves, and a visitor finds the spot', as
 
   const admin = await browser.newContext({ baseURL: 'http://127.0.0.1:5055' });
   const adminPage = await admin.newPage();
-  await signIn(adminPage, 'admin', 'Admin dashboard');
+  await signIn(adminPage, 'admin', 'Admin overview');
   await adminPage.goto('/app/admin/businesses');
   const row = adminPage.locator('.admin-row').filter({ hasText: spot });
   await row.getByRole('button', { name: 'Approve', exact: true }).click();
@@ -33,7 +33,12 @@ test('owner sets weekly hours, admin approves, and a visitor finds the spot', as
   await visitorPage.goto('/app/search');
   await visitorPage.getByPlaceholder('Search cafes, beaches, seafood...').fill(spot);
   await visitorPage.getByRole('checkbox', { name: 'Open now' }).check();
-  await visitorPage.getByRole('button', { name: 'Search', exact: true }).click();
+  const filtered = visitorPage.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/businesses/search' && url.searchParams.get('open_now') === '1';
+  });
+  await visitorPage.locator('.search-filters').getByRole('button', { name: 'Search', exact: true }).click();
+  expect((await filtered).ok()).toBeTruthy();
   await expect(visitorPage.getByRole('link', { name: spot })).toBeVisible();
   await visitorPage.getByRole('link', { name: spot }).click();
   await expect(visitorPage.getByRole('heading', { name: spot })).toBeVisible();

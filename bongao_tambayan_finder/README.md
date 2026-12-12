@@ -86,6 +86,7 @@ dashboard. Changes to the setting apply to new listings only.
 - Spot listings with categories, amenities, price range, photos, opening hours
 - Search by keyword, category, barangay, rating, price, amenities, verified-only
 - Near-me search using browser geolocation + Haversine distance and radius filter
+- **Open now** search filter using the weekly schedule under **Owner → Hours & map** (Bongao local time, including overnight hours). Existing hours notes still display; days without set hours are marked unknown and excluded from the filter.
 - Interactive multi-pin Leaflet map with popups and directions links
 - Reviews (one per user per spot) with live rating recalculation
 - Favorites / bookmarks
@@ -109,7 +110,7 @@ photos, and edit or delete your posts. Editing a post keeps its likes and commen
 
 To add a map pin to a new or existing spot, enter its address and select **Find business address**, or click its exact location on the map. Confirm the pin and save the listing. Once approved, visitors can click the address to open its pin on the public map.
 
-Images are saved in `backend/uploads/` and served at `/uploads/...` (PNG/JPG/WebP/GIF, max 5 MB).
+Images are saved in `backend/uploads/` by default and served at `/uploads/...` (PNG/JPG/WebP/GIF, max 10 MB per image). Set `UPLOAD_DIR` to override the directory without changing public URLs.
 
 ## API overview
 
@@ -135,6 +136,11 @@ Stdlib only, no extra packages:
 python -W ignore -m unittest discover -s tests -v
 ```
 
+With backend dependencies installed, run the browser test from `frontend/`:
+`npm ci`, `npm run build`, `npx playwright install chromium`, then `npm run test:e2e`.
+Build with `VITE_API_BASE_URL` unset/empty so tests use the isolated local Flask server.
+GitHub Actions runs the backend tests, frontend build, and browser test on pushes to `main`/`master` and on pull requests.
+
 ## Production
 
 ```powershell
@@ -146,7 +152,22 @@ python wsgi.py
 
 `backend/Procfile` is included for platforms that use it (`web: python wsgi.py`).
 
-### Vercel frontend and Render backend
+### One Render Web Service (React + Flask)
+
+Use these settings in the Render **Web Service** (Native Python):
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `bongao_tambayan_finder` |
+| Build Command | `pip install -r backend/requirements.txt && npm ci --prefix frontend && npm run build --prefix frontend` |
+| Start Command | `gunicorn --chdir backend --bind 0.0.0.0:$PORT --workers 1 wsgi:app` |
+| Health Check Path | `/health` |
+
+Set `DATABASE_URL` to your Render PostgreSQL connection URL, `JWT_SECRET_KEY` to a stable random secret, and `PUBLIC_BASE_URL` to `https://YOUR-SERVICE.onrender.com/app`. Leave `VITE_API_BASE_URL` unset for this same-origin deployment. Open your Render URL to reach `/app`.
+
+**Keep photos across deploys:** Attach a Render persistent disk at `/var/data` (requires a paid Web Service instance) and set `UPLOAD_DIR=/var/data/uploads` and `BACKUP_DIR=/var/data/backups`. Before switching a live service, export any existing photos while the old service is still accessible. Copy the contents of the old `backend/uploads/` into `/var/data/uploads/`, keeping the subfolders; no database or URL changes are needed. Upload a test photo, redeploy, then reopen the listing to verify it still loads. Keep an off-service copy of important backups.
+
+### Optional: Vercel frontend and Render backend
 
 - On Render, deploy the Flask backend as a **Web Service**. Set the root directory
   to `bongao_tambayan_finder/backend`, the build command to
@@ -187,8 +208,5 @@ Open the bell in the header while signed in to see updates such as listing appro
 
 ## Known limitations
 
-- Report queue has no audit-log history or bulk actions yet
-- Single photo per listing (seller posts allow one image each)
-- No per-day opening hours, events, or promos
-- PostgreSQL configured by default; set `DATABASE_URL` to SQLite for simple local dev
-- No CI pipeline yet (run the unittest suite manually)
+- Weekly schedules support one interval per day; date-specific exceptions such as holidays are not supported yet.
+- The report queue supports status filters, decision history, and bulk actions for up to 100 open reports at a time.

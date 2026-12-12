@@ -229,7 +229,7 @@ def create_app(base_dir: str | None = None) -> Flask:
                 "POST /api/auth/login",
                 "GET  /api/auth/me",
                 "GET  /api/businesses",
-                "GET  /api/businesses/search?q=&category=&barangay=&amenities=&min_rating=&price_range=&verified_only=&has_location=&sort_by=&lat=&lng=&radius_km=",
+                "GET  /api/businesses/search?q=&category=&barangay=&amenities=&min_rating=&price_range=&verified_only=&open_now=&has_location=&sort_by=&lat=&lng=&radius_km=",
                 "GET  /api/businesses/categories",
                 "GET  /api/businesses/amenities",
                 "GET  /api/businesses/recommended?user_id=",
