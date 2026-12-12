@@ -5,7 +5,7 @@ import useAuth from '../../hooks/useAuth.js';
 import { imageUrl, getError } from '../../utils/helpers.js';
 import ReportButton from '../common/ReportButton.jsx';
 
-export default function PostCard({ post, onDelete }) {
+export default function PostCard({ post, onDelete, readOnly = false }) {
   const { user } = useAuth();
   const nav = useNavigate();
   const [likes, setLikes] = useState(post.like_count || 0);
@@ -50,9 +50,9 @@ export default function PostCard({ post, onDelete }) {
         <b><Link to={`/business/${post.business_id}`}>{post.business_name}</Link></b>
         {' · '}{post.author_name}
       </p>
-      {post.image && <img src={imageUrl(post.image)} alt="" />}
+      {post.image && <img className="post-photo" src={imageUrl(post.image)} alt={`Photo from ${post.business_name || 'the seller'}`} />}
       {post.caption && <p>{post.caption}</p>}
-      <p>
+      {!readOnly && <p>
         <button className="btn btn-secondary btn-sm" onClick={toggleLike}>
           {liked ? '❤️' : '🤍'} {likes}
         </button>{' '}
@@ -63,7 +63,7 @@ export default function PostCard({ post, onDelete }) {
         {user && user.id === post.user_id && onDelete && (
           <button className="btn btn-secondary btn-sm" onClick={() => onDelete(post)}>Delete</button>
         )}
-      </p>
+      </p>}
       {showComments && (
         <div>
           {comments.map((c) => (

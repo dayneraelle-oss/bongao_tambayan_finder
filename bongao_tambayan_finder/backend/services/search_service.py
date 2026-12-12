@@ -16,6 +16,7 @@ def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     d_lambda = math.radians(lng2 - lng1)
     a = (math.sin(d_phi / 2) ** 2 +
          math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2) ** 2)
+    a = min(1.0, max(0.0, a))
     return radius * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
@@ -24,7 +25,9 @@ def with_distance(items, lat: float, lng: float, radius_km: float | None = None,
     """Attach distances, drop coordinate-less/too-far spots, optionally sort."""
     results = []
     for business in items:
-        if business.latitude is None or business.longitude is None:
+        if (business.latitude is None or business.longitude is None
+                or not -90 <= business.latitude <= 90
+                or not -180 <= business.longitude <= 180):
             continue
         distance = haversine_km(lat, lng, business.latitude, business.longitude)
         if radius_km and distance > radius_km:
@@ -68,8 +71,8 @@ def search_businesses(q: str = "", category: str = "", barangay: str = "",
     if verified_only:
         query = query.filter(Business.is_verified.is_(True))
     if has_location:
-        query = query.filter(Business.latitude.isnot(None),
-                             Business.longitude.isnot(None))
+        query = query.filter(Business.latitude.between(-90, 90),
+                             Business.longitude.between(-180, 180))
 
     if sort_by == "newest":
         query = query.order_by(Business.created_at.desc())
@@ -80,7 +83,7 @@ def search_businesses(q: str = "", category: str = "", barangay: str = "",
     else:  # rating
         query = query.order_by(Business.avg_rating.desc(),
                                Business.total_reviews.desc())
-    return query
+    return query.order_by(Business.id.asc())
 
 
 def list_categories():

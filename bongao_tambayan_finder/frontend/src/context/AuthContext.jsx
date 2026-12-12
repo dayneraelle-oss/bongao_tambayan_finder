@@ -1,6 +1,5 @@
 import { createContext, useCallback, useEffect, useState } from 'react';
 import authService from '../services/authService.js';
-import firebaseAuth from '../services/firebaseAuth.js';
 
 export const AuthContext = createContext(null);
 
@@ -22,8 +21,6 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try { await authService.logout(localStorage.getItem('tf_refresh')); }
-    catch { }
-    try { await firebaseAuth.logout(); }
     catch { }
     setToken(null); setUser(null); setRefresh(null);
     localStorage.removeItem('tf_token');

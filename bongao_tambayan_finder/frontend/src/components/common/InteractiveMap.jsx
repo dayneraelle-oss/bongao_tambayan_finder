@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
 import { categoryLabel } from '../../constants/catalog.js';
 import { appPath } from '../../utils/appBase.js';
+import { hasMapLocation, mapPinIcon } from '../../utils/mapLocation.js';
 
 const DEFAULT_CENTER = [5.029, 119.773];
 
@@ -14,6 +15,7 @@ function popupHtml(spot) {
     <div class="map-popup">
       <b>${escapeHtml(spot.name)}</b>
       <div>${escapeHtml(categoryLabel(spot.category))} - ${escapeHtml(spot.barangay || '')}</div>
+      ${spot.address ? `<div>📍 ${escapeHtml(spot.address)}</div>` : ''}
       <div>Rating ${Number(spot.avg_rating || 0).toFixed(1)} - Views ${spot.view_count || 0}</div>
       <a href="${escapeHtml(appPath(`/business/${encodeURIComponent(spot.id)}`))}">View spot</a>
     </div>`;
@@ -64,19 +66,14 @@ export default function InteractiveMap({ spots = [], selectedId = null, height =
     (async () => {
       const Leaflet = (await import('leaflet')).default;
       if (cancelled || !mapRef.current) return;
-      const located = spots.filter((spot) => Number.isFinite(Number(spot.latitude))
-        && Number.isFinite(Number(spot.longitude))
-        && spot.latitude !== null && spot.longitude !== null);
+      const located = spots.filter(hasMapLocation);
       const group = Leaflet.layerGroup().addTo(map);
       layerRef.current = group;
       markersRef.current = {};
-      const pinIcon = Leaflet.divIcon({
-        className: 'tambayan-pin', html: '<span></span>',
-        iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12],
-      });
+      const pinIcon = mapPinIcon(Leaflet);
       located.forEach((spot) => {
         const marker = Leaflet.marker(
-          [Number(spot.latitude), Number(spot.longitude)], { icon: pinIcon },
+          [Number(spot.latitude), Number(spot.longitude)], { icon: pinIcon, title: spot.name, alt: spot.name },
         ).addTo(group);
         marker.bindPopup(popupHtml(spot));
         markersRef.current[spot.id] = marker;
@@ -105,7 +102,7 @@ export default function InteractiveMap({ spots = [], selectedId = null, height =
   return (
     <div className="map-wrap">
       <div ref={containerRef} className="interactive-map" style={{ height }} />
-      {!spots.some((spot) => spot.latitude != null && spot.longitude != null) && (
+      {!spots.some(hasMapLocation) && (
         <p className="muted">No spots have map coordinates yet.</p>
       )}
     </div>

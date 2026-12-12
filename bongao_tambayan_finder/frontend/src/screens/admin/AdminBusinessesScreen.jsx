@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import adminService from '../../services/adminService.js';
 import LoadingSpinner from '../../components/common/LoadingSpinner.jsx';
 import { getError } from '../../utils/helpers.js';
@@ -56,6 +57,9 @@ export default function AdminBusinessesScreen() {
                 </div>
               </div>
               <div className="admin-actions">
+                <Link className="btn secondary btn-sm" to={`/business/${b.id}`}>
+                  {b.is_approved ? 'View listing' : 'Preview listing'}
+                </Link>
                 {b.is_approved ? (
                   <button className="btn secondary btn-sm"
                     onClick={() => setFlags(b.id, { is_approved: false })}>Unapprove</button>

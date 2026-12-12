@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import useAuth from '../../hooks/useAuth.js';
+import NotificationBell from './NotificationBell.jsx';
 
 export default function Header() {
   const { user, isOwner, logout } = useAuth();
@@ -25,13 +26,14 @@ export default function Header() {
         />
         <button type="submit" aria-label="Search">🔍</button>
       </form>
-      <span className="topauth">
+      <div className="topauth">
         {user ? (
           <>
             <Link to="/">Home</Link>
             <Link to="/map">Map</Link>
             {isOwner && <Link to="/owner">Dashboard</Link>}
             {isAdmin && <Link to="/admin">Admin</Link>}
+            <NotificationBell key={user.id} />
             <span className="hello">{user.name}</span>
             <button className="btn btn-dark btn-sm" onClick={() => { logout(); nav('/'); }}>Logout</button>
           </>
@@ -41,7 +43,7 @@ export default function Header() {
             <Link className="btn btn-dark btn-sm" to="/auth/register">Sign up</Link>
           </>
         )}
-      </span>
+      </div>
     </header>
   );
 }

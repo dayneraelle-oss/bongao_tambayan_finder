@@ -3,7 +3,7 @@
 GET    /api/feed                          newest posts (paginated)
 GET    /api/businesses/<bid>/posts        posts of one spot
 POST   /api/businesses/<bid>/posts        owner publishes (auth, multipart photo)
-DELETE /api/posts/<pid>                   author/admin (auth)
+PATCH/DELETE /api/posts/<pid>             author/admin (auth)
 POST   /api/posts/<pid>/like              toggle like (auth)
 GET    /api/posts/<pid>/comments          list comments
 POST   /api/posts/<pid>/comments          add comment (auth)
@@ -62,6 +62,16 @@ def create(business_id: int):
     body, code = post_controller.create_post(
         business_id, uid, data, _admin_flag(uid),
         request.files.get("image"), _base_dir())
+    return jsonify(body), code
+
+
+@post_bp.patch("/api/posts/<int:post_id>")
+@jwt_required()
+def update(post_id: int):
+    uid = int(get_jwt_identity())
+    data = dict(request.form) if request.form else (request.get_json(silent=True) or {})
+    body, code = post_controller.update_post(
+        post_id, uid, data, _admin_flag(uid), request.files.get("image"), _base_dir())
     return jsonify(body), code
 
 

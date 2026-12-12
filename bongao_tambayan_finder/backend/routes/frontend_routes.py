@@ -10,7 +10,7 @@ Pages (no JWT needed to view; JS sends the token for write actions):
 """
 import os
 
-from flask import Blueprint, current_app, redirect, render_template
+from flask import Blueprint, redirect, render_template
 
 frontend_bp = Blueprint("frontend", __name__)
 
@@ -44,6 +44,8 @@ def register_page():
 
 @frontend_bp.get("/dashboard")
 def dashboard():
+    if os.path.isfile(_spa_index()):
+        return redirect("/app/owner")
     return render_template("dashboard.html")
 
 

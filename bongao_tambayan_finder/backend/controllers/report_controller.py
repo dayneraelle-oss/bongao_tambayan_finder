@@ -95,6 +95,8 @@ def list_reports(status: str = "open"):
 
 def resolve_report(report_id: int, status: str, actor_id: int | None = None,
                    note: str = ""):
+    if not isinstance(note, str):
+        return {"status": "error", "message": "Note must be text.", "data": None}, 400
     if status not in ("resolved", "dismissed"):
         return {"status": "error", "message": "Invalid report status.",
                 "data": None}, 400
@@ -102,6 +104,8 @@ def resolve_report(report_id: int, status: str, actor_id: int | None = None,
     if not report:
         return {"status": "error", "message": "Report not found.",
                 "data": None}, 404
+    if report.status != 'open':
+        return {"status": "error", "message": "This report was already handled.", "data": None}, 409
     previous = report.status
     report.status = status
     report.reviewed_at = datetime.utcnow()
@@ -126,16 +130,18 @@ def report_history(report_id: int):
 
 
 def bulk_resolve(ids: list, status: str, actor_id: int, note: str = ""):
+    if (not isinstance(ids, list) or not 1 <= len(ids) <= 100
+            or any(type(report_id) is not int or report_id <= 0 for report_id in ids)):
+        return {"status": "error", "message": "Select 1–100 valid reports.", "data": None}, 400
+    if not isinstance(note, str):
+        return {"status": "error", "message": "Note must be text.", "data": None}, 400
     if status not in ("resolved", "dismissed"):
         return {"status": "error", "message": "Invalid report status.",
                 "data": None}, 400
     updated = 0
-    for report_id in ids:
-        try:
-            report = Report.query.get(int(report_id))
-        except (TypeError, ValueError):
-            continue
-        if not report:
+    for report_id in dict.fromkeys(ids):
+        report = Report.query.get(report_id)
+        if not report or report.status != 'open':
             continue
         previous = report.status
         report.status = status

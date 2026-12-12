@@ -1,65 +1,47 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth.js';
 import authService from '../../services/authService.js';
-import firebaseAuth, { firebaseErrorMessage } from '../../services/firebaseAuth.js';
 import InputField from '../../components/common/InputField.jsx';
 import Button from '../../components/common/Button.jsx';
-import { getError } from '../../utils/helpers.js';
+
+function loginError(err) {
+  if (err?.response?.status === 401) {
+    return 'That email and password did not match. Use the password you set for Bongao Tambayan Finder, or reset it below.';
+  }
+  if (err?.isAxiosError && !err.response) return 'Could not reach the sign-in server. Please try again.';
+  return err?.response?.data?.message || 'Could not sign in. Please try again.';
+}
 
 export default function LoginScreen() {
   const { save } = useAuth();
   const nav = useNavigate();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showPw, setShowPw] = useState(false);
+  const [params] = useSearchParams();
+  const ownerLogin = params.get('role') === 'owner';
+  const { state } = useLocation();
+  const formRef = useRef(null);
 
   const finish = (data) => {
     save(data.token, data.user, data.refresh_token);
     nav(data.user.role === 'admin' ? '/admin'
-      : data.user.role === 'owner' ? '/owner' : '/');
+      : data.user.role === 'owner' ? '/owner' : '/', { replace: true });
   };
 
-  const run = async (startSignIn) => {
+  const loginWithCredentials = async (emailInput, passwordInput) => {
     setMsg('');
     setBusy(true);
+    const creds = {
+      email: emailInput.trim(),
+      password: passwordInput,
+    };
     try {
-      const idToken = await startSignIn();
-      const res = await authService.firebaseExchange({ id_token: idToken });
+      const res = await authService.login(creds);
       finish(res.data);
     } catch (err) {
-      setMsg(err?.code ? firebaseErrorMessage(err) : getError(err, 'Login failed'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const loginWithCredentials = async () => {
-    setMsg('');
-    setBusy(true);
-    try {
-      let data;
-      try {
-        // Local accounts log in directly.
-        const res = await authService.login({ email, password });
-        data = res.data;
-      } catch (localErr) {
-        const status = localErr?.response?.status;
-        if (status && status !== 400 && status !== 401) throw localErr;
-        // Fall back to Firebase for Firebase-managed accounts.
-        try {
-          const idToken = await firebaseAuth.emailLogin({ email, password });
-          const res = await authService.firebaseExchange({ id_token: idToken });
-          data = res.data;
-        } catch (fbErr) {
-          // Prefer the backend's message for normal credential failures.
-          throw localErr?.response?.data?.message ? localErr : (fbErr?.code ? fbErr : localErr);
-        }
-      }
-      finish(data);
-    } catch (err) {
-      setMsg(err?.code ? firebaseErrorMessage(err) : getError(err, 'Login failed'));
+      setMsg(loginError(err));
     } finally {
       setBusy(false);
     }
@@ -67,22 +49,32 @@ export default function LoginScreen() {
 
   return (
     <>
-      <h1>Login</h1>
-      <form onSubmit={(e) => {
+      <h1>{ownerLogin ? 'Business owner login' : 'Login'}</h1>
+      {params.get('registered') === '1' && <p role="status">Account created. You can log in now.</p>}
+      {state?.passwordReset && <p role="status">Password updated. Sign in with your new password.</p>}
+      <form ref={formRef} onSubmit={(e) => {
         e.preventDefault();
-        loginWithCredentials();
+        if (busy) return;
+        const fd = new FormData(e.currentTarget);
+        loginWithCredentials(
+          fd.get('email') ?? '',
+          fd.get('password') ?? '',
+        );
       }}>
-        <InputField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <InputField label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <InputField label="Email" type="email" name="email" autoComplete="username" defaultValue={state?.email || ''} required />
+        <InputField label="Password" type={showPw ? 'text' : 'password'} name="password" autoComplete="current-password" required />
+        <label className="field" style={{ flexDirection: 'row', gap: '0.5rem', alignItems: 'center' }}>
+          <input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} />
+          <span>Show password</span>
+        </label>
         <Button type="submit" disabled={busy}>{busy ? 'Signing in...' : 'Login'}</Button>
+        {msg && <p role="alert" className="error-msg">{msg}</p>}
       </form>
-      <Button type="button" variant="secondary" disabled={busy}
-        onClick={() => run(() => firebaseAuth.googleLogin())}>
-        Continue with Google
-      </Button>
-      {msg && <p>{msg}</p>}
-      <p><Link to="/auth/forgot">Forgot password?</Link></p>
-      <p>No account? <Link to="/auth/register">Register</Link></p>
+      <p><Button type="button" variant="secondary" onClick={() => {
+        const email = new FormData(formRef.current).get('email').trim();
+        nav('/auth/forgot', { state: { email } });
+      }}>Forgot password?</Button></p>
+      <p>No account? <Link to={ownerLogin ? '/auth/register?role=owner' : '/auth/register'}>Register</Link></p>
     </>
   );
 }

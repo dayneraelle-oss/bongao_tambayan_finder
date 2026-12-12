@@ -4,7 +4,6 @@ import RegisterScreen from '../screens/auth/RegisterScreen.jsx';
 import RoleSelectionScreen from '../screens/auth/RoleSelectionScreen.jsx';
 import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen.jsx';
 import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen.jsx';
-import VerifyEmailScreen from '../screens/auth/VerifyEmailScreen.jsx';
 
 export default function AuthNavigator() {
   return (
@@ -12,7 +11,7 @@ export default function AuthNavigator() {
       <Route path="login" element={<LoginScreen />} />
       <Route path="register" element={<RegisterScreen />} />
       <Route path="role" element={<RoleSelectionScreen />} />
-      <Route path="verify" element={<VerifyEmailScreen />} />
+      <Route path="verify" element={<Navigate to="/auth/login" replace />} />
       <Route path="forgot" element={<ForgotPasswordScreen />} />
       <Route path="reset" element={<ResetPasswordScreen />} />
       <Route path="*" element={<Navigate to="login" replace />} />

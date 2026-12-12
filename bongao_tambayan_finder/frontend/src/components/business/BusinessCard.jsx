@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import RatingStars from '../common/RatingStars.jsx';
+import BusinessAddress from './BusinessAddress.jsx';
 import { imageUrl } from '../../utils/helpers.js';
+import { hoursStatus } from '../../utils/weeklyHours.js';
 import { categoryLabel, amenityIcon, amenityLabel } from '../../constants/catalog.js';
 
 export default function BusinessCard({ business }) {
@@ -14,6 +16,7 @@ export default function BusinessCard({ business }) {
       )}
       <div className="stall-body">
         <div className="badge-row">
+          <span className={`badge ${business.is_open_now === true ? 'verified' : 'muted'}`}>{hoursStatus(business.is_open_now)}</span>
           {business.is_verified
             ? <span className="badge verified">✓ Verified</span>
             : <span className="badge muted">Unverified</span>}
@@ -27,6 +30,7 @@ export default function BusinessCard({ business }) {
         <p className="meta">
           {categoryLabel(business.category)} · {business.barangay} · {business.price_range}
         </p>
+        <BusinessAddress business={business} />
         {amenities.length > 0 && (
           <div className="mini-chips">
             {amenities.slice(0, 3).map((key) => (

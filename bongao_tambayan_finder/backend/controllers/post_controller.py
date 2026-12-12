@@ -37,7 +37,9 @@ def create_post(business_id: int, user_id: int, data: dict,
             return {"status": "error", "message": str(e), "data": None}, 400
     db.session.add(post)
     db.session.commit()
-    return {"status": "success", "message": "Posted.",
+    message = ("Post published. Anyone can view it." if b.is_approved else
+               "Post saved. It will be public once the listing is approved.")
+    return {"status": "success", "message": message,
             "data": post.to_dict()}, 201
 
 
@@ -79,18 +81,53 @@ def feed(page=1, per_page=10, user_id: int | None = None):
     return {"status": "success", "message": "OK", "data": result}, 200
 
 
-def delete_post(post_id: int, user_id: int, is_admin: bool = False,
-                base_dir: str = "."):
+def _editable_post(post_id: int, user_id: int, is_admin: bool):
     post = Post.query.get(post_id)
     if not post:
-        return {"status": "error", "message": "Post not found.",
-                "data": None}, 404
+        return None, ({"status": "error", "message": "Post not found.", "data": None}, 404)
     if not is_admin and post.user_id != user_id:
-        return {"status": "error", "message": "Forbidden.",
-                "data": None}, 403
-    delete_image(base_dir, post.image)
+        return None, ({"status": "error", "message": "Forbidden.", "data": None}, 403)
+    return post, None
+
+
+def update_post(post_id: int, user_id: int, data: dict, is_admin: bool = False,
+                image_file=None, base_dir: str = "."):
+    post, error = _editable_post(post_id, user_id, is_admin)
+    if error:
+        return error
+    caption = str(data.get("caption", post.caption) or "").strip()
+    has_upload = bool(getattr(image_file, "filename", ""))
+    remove = data.get("remove_image") in (True, "1", "true")
+    if not caption and not (has_upload or (post.image and not remove)):
+        return {"status": "error", "message": "Write a caption or attach a photo.", "data": None}, 400
+    if len(caption) > MAX_CAPTION:
+        return {"status": "error", "message": f"Caption too long (max {MAX_CAPTION}).", "data": None}, 400
+    old_image = post.image
+    if has_upload:
+        try:
+            post.image = save_image(image_file, base_dir, "post_images")
+        except ValueError as e:
+            return {"status": "error", "message": str(e), "data": None}, 400
+    elif remove:
+        post.image = None
+    post.caption = caption
+    db.session.commit()
+    if old_image != post.image:
+        delete_image(base_dir, old_image)
+    liked = post.id in _liked_ids([post], user_id)
+    return {"status": "success", "message": "Post updated.",
+            "data": post.to_dict(liked_by_me=liked)}, 200
+
+
+def delete_post(post_id: int, user_id: int, is_admin: bool = False,
+                base_dir: str = "."):
+    post, error = _editable_post(post_id, user_id, is_admin)
+    if error:
+        return error
+    old_image = post.image
     db.session.delete(post)
     db.session.commit()
+    delete_image(base_dir, old_image)
     return {"status": "success", "message": "Post deleted.",
             "data": None}, 200
 

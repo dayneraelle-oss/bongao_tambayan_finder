@@ -5,8 +5,10 @@ import uuid
 
 from PIL import Image, ImageOps
 from werkzeug.utils import secure_filename
+from werkzeug.security import safe_join
 
 from utils.helper import slugify, timestamp_prefix
+from utils.storage import upload_root
 
 ALLOWED_EXT = {"png", "jpg", "jpeg", "webp", "gif"}
 MAX_BYTES = 10 * 1024 * 1024  # 10 MB per image
@@ -42,7 +44,7 @@ def save_image(file_storage, base_dir: str, subfolder: str) -> str:
     new_name = (f"{timestamp_prefix()}_"
                 f"{slugify(filename.rsplit('.', 1)[0])}_"
                 f"{uuid.uuid4().hex[:6]}.{ext}")
-    folder = os.path.join(base_dir, "uploads", subfolder)
+    folder = os.path.join(upload_root(base_dir), subfolder)
     os.makedirs(folder, exist_ok=True)
     dest = os.path.join(folder, new_name)
     if ext in ("jpg", "jpeg"):
@@ -55,8 +57,11 @@ def save_image(file_storage, base_dir: str, subfolder: str) -> str:
 
 
 def delete_image(base_dir: str, rel_path: str | None) -> None:
-    if not rel_path:
+    if not rel_path or not rel_path.startswith('uploads/'):
         return
-    abs_path = os.path.join(base_dir, rel_path)
-    if os.path.isfile(abs_path):
-        os.remove(abs_path)
+    abs_path = safe_join(upload_root(base_dir), rel_path.removeprefix('uploads/'))
+    if abs_path:
+        try:
+            os.remove(abs_path)
+        except (FileNotFoundError, IsADirectoryError):
+            pass

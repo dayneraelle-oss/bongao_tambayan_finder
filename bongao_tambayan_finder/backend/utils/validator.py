@@ -90,6 +90,21 @@ _BUSINESS_TEXT_LIMITS = {
 }
 
 
+def validate_coordinates(latitude, longitude) -> str | None:
+    if latitude in (None, "") and longitude in (None, ""):
+        return None
+    if latitude in (None, "") or longitude in (None, ""):
+        return "Latitude and longitude must be provided together."
+    for label, value, limit in (("Latitude", latitude, 90), ("Longitude", longitude, 180)):
+        try:
+            valid = not isinstance(value, bool) and -limit <= float(value) <= limit
+        except (TypeError, ValueError, OverflowError):
+            valid = False
+        if not valid:
+            return f"{label} must be a number between {-limit} and {limit}."
+    return None
+
+
 def validate_business(data: dict) -> str | None:
     name = data.get("name")
     if not isinstance(name, str) or len(name.strip()) < 2:

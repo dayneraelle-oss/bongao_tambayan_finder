@@ -5,6 +5,7 @@ export default {
   forBusiness: (businessId) => api.get(`/api/businesses/${businessId}/posts`).then((r) => r.data),
   // FormData: caption, image(file) — seller photo update
   create: (businessId, formData) => api.post(`/api/businesses/${businessId}/posts`, formData).then((r) => r.data),
+  update: (postId, formData) => api.patch(`/api/posts/${postId}`, formData).then((r) => r.data),
   remove: (postId) => api.delete(`/api/posts/${postId}`).then((r) => r.data),
   toggleLike: (postId) => api.post(`/api/posts/${postId}/like`).then((r) => r.data),
   comments: (postId) => api.get(`/api/posts/${postId}/comments`).then((r) => r.data),

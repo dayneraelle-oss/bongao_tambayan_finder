@@ -20,6 +20,7 @@ from werkzeug.exceptions import HTTPException
 from database.connection import init_db
 from models.token_blocklist import TokenBlocklist
 from utils.helper import ensure_upload_dirs
+from utils.storage import upload_root
 
 jwt = JWTManager()
 
@@ -48,6 +49,9 @@ def create_app(base_dir: str | None = None) -> Flask:
                 static_folder=os.path.join(backend_dir, "static"))
 
     app.config["BASE_DIR"] = base_dir
+    app.config["AUTO_APPROVE_BUSINESSES"] = (
+        os.environ.get("AUTO_APPROVE_BUSINESSES", "0").strip().lower()
+        in ("1", "true", "yes"))
     app.config["SQLALCHEMY_DATABASE_URI"] = os.environ.get(
         "DATABASE_URL",
         "sqlite:///" + os.path.join(base_dir, "tambayan.db"))
@@ -82,8 +86,11 @@ def create_app(base_dir: str | None = None) -> Flask:
     app.config["SMTP_PASSWORD"] = os.environ.get("SMTP_PASSWORD", "")
     app.config["SMTP_FROM"] = os.environ.get("SMTP_FROM", "")
     app.config["SMTP_USE_TLS"] = os.environ.get("SMTP_USE_TLS", "1") != "0"
-    app.config["PUBLIC_BASE_URL"] = os.environ.get(
-        "PUBLIC_BASE_URL", "http://127.0.0.1:5000/app")
+    _smtp_ssl = os.environ.get("SMTP_USE_SSL", "").strip().lower()
+    app.config["SMTP_USE_SSL"] = (
+        _smtp_ssl in ("1", "true", "yes") if _smtp_ssl
+        else app.config["SMTP_PORT"] == 465)
+    app.config["PUBLIC_BASE_URL"] = os.environ.get("PUBLIC_BASE_URL", "").strip()
     app.config["CORS_ALLOWED_ORIGINS"] = {
         origin.strip().rstrip("/")
         for origin in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",")
@@ -105,19 +112,43 @@ def create_app(base_dir: str | None = None) -> Flask:
         if TokenBlocklist.query.filter_by(
                 jti=jwt_payload.get("jti")).first() is not None:
             return True
-        # A password reset invalidates every token minted before the cutoff.
+        # A password reset invalidates every session started before the cutoff.
         sub = jwt_payload.get("sub")
-        issued_at = jwt_payload.get("iat")
-        if sub and issued_at is not None:
+        session_started_at = jwt_payload.get("session_started_at", jwt_payload.get("iat"))
+        if sub and session_started_at is not None:
             from models.user import User
             try:
                 user = User.query.get(int(sub))
             except (TypeError, ValueError):
                 user = None
-            if user is not None and user.token_invalid_before is not None:
-                if datetime.utcfromtimestamp(int(issued_at)) < user.token_invalid_before:
+            if user is None:
+                return True
+            if user.token_invalid_before is not None:
+                if datetime.utcfromtimestamp(session_started_at) < user.token_invalid_before:
                     return True
         return False
+
+    # Return JWT failures with the same `message` shape as the rest of the API
+    # so the frontend shows a real reason instead of axios' generic 401 text.
+    @jwt.unauthorized_loader
+    def _missing_token(reason):
+        return jsonify({"status": "error", "message": reason,
+                        "data": None}), 401
+
+    @jwt.invalid_token_loader
+    def _invalid_token(reason):
+        return jsonify({"status": "error", "message": reason,
+                        "data": None}), 422
+
+    @jwt.expired_token_loader
+    def _expired_token(jwt_header, jwt_payload):
+        return jsonify({"status": "error", "message": "Session expired. Please log in again.",
+                        "data": None}), 401
+
+    @jwt.revoked_token_loader
+    def _revoked_token(jwt_header, jwt_payload):
+        return jsonify({"status": "error", "message": "Session ended. Please log in again.",
+                        "data": None}), 401
 
     from services.backup_service import start_auto_backup
     start_auto_backup(app)
@@ -196,7 +227,6 @@ def create_app(base_dir: str | None = None) -> Flask:
             "endpoints": [
                 "POST /api/auth/register",
                 "POST /api/auth/login",
-                "POST /api/auth/firebase (exchange Firebase ID token)",
                 "GET  /api/auth/me",
                 "GET  /api/businesses",
                 "GET  /api/businesses/search?q=&category=&barangay=&amenities=&min_rating=&price_range=&verified_only=&has_location=&sort_by=&lat=&lng=&radius_km=",
@@ -262,7 +292,7 @@ def create_app(base_dir: str | None = None) -> Flask:
 
     @app.get("/uploads/<path:filename>")
     def uploads(filename: str):
-        return send_from_directory(os.path.join(base_dir, "uploads"), filename)
+        return send_from_directory(upload_root(base_dir), filename)
 
     @app.get("/health")
     def health():

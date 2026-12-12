@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import 'leaflet/dist/leaflet.css';
+import { hasMapLocation, mapPinIcon } from '../../utils/mapLocation.js';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -10,8 +11,7 @@ export default function MapEmbed({ lat, lng, name, height = 280 }) {
   const containerRef = useRef(null);
   const latitude = Number(lat);
   const longitude = Number(lng);
-  const hasCoordinates = lat !== null && lat !== undefined && lng !== null
-    && lng !== undefined && Number.isFinite(latitude) && Number.isFinite(longitude);
+  const hasCoordinates = hasMapLocation({ latitude: lat, longitude: lng });
 
   useEffect(() => {
     if (!hasCoordinates || !containerRef.current) return undefined;
@@ -27,7 +27,8 @@ export default function MapEmbed({ lat, lng, name, height = 280 }) {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
       }).addTo(map);
-      L.marker([latitude, longitude]).addTo(map).bindPopup(escapeHtml(name)).openPopup();
+      L.marker([latitude, longitude], { icon: mapPinIcon(L), title: name, alt: name })
+        .addTo(map).bindPopup(escapeHtml(name)).openPopup();
       mapRef.current = map;
       resizeTimer = window.setTimeout(() => map.invalidateSize(), 0);
     })();

@@ -7,7 +7,16 @@ from models.favorite import Favorite
 from models.review import Review
 from services import business_service
 from services.upload_service import save_image, delete_image
-from utils.validator import parse_amenities, validate_business
+from utils.validator import parse_amenities, validate_business, validate_coordinates
+from utils.opening_hours import normalize_hours
+
+
+def _validate_hours(data):
+    if 'hours' in data:
+        try:
+            data['hours'] = normalize_hours(data['hours'])
+        except ValueError as exc:
+            return 'Invalid weekly hours: ' + str(exc)
 
 
 def _apply_fields(b: Business, data: dict) -> None:
@@ -25,16 +34,12 @@ def _apply_fields(b: Business, data: dict) -> None:
             setattr(b, f, value)
     for f in ("latitude", "longitude"):
         if f in data:
-            if data[f] in (None, ""):
-                setattr(b, f, None)
-                continue
-            try:
-                setattr(b, f, float(data[f]))
-            except (TypeError, ValueError):
-                pass
+            setattr(b, f, None if data[f] in (None, "") else float(data[f]))
     if "amenities" in data:
         b.amenities = json.dumps(parse_amenities(data["amenities"]))
-    for field in ("hours", "events", "promos"):
+    if 'hours' in data:
+        b.hours = json.dumps(data['hours'])
+    for field in ("events", "promos"):
         if field not in data:
             continue
         value = data[field]
@@ -53,13 +58,14 @@ def _apply_fields(b: Business, data: dict) -> None:
         setattr(b, field, json.dumps(cleaned))
 
 
-def create_business(data: dict, owner_id: int, image_file=None, base_dir: str = ".", is_admin: bool = False):
-    err = validate_business(data)
+def create_business(data: dict, owner_id: int, image_file=None, base_dir: str = ".", approved: bool = False):
+    err = validate_business(data) or validate_coordinates(data.get("latitude"), data.get("longitude"))
+    err = err or _validate_hours(data)
     if err:
         return {"status": "error", "message": err, "data": None}, 400
     b = Business(owner_id=owner_id,
                  municipality=data.get("municipality") or "Bongao",
-                 is_approved=is_admin,
+                 is_approved=approved,
                  is_verified=False)
     _apply_fields(b, data)
     if image_file and getattr(image_file, "filename", ""):
@@ -69,7 +75,7 @@ def create_business(data: dict, owner_id: int, image_file=None, base_dir: str = 
             return {"status": "error", "message": str(e), "data": None}, 400
     db.session.add(b)
     db.session.commit()
-    msg = "Business created." if is_admin else "Business submitted for admin approval."
+    msg = "Business published." if approved else "Business submitted for admin approval."
     return {"status": "success", "message": msg,
             "data": b.to_dict()}, 201
 
@@ -123,18 +129,23 @@ def update_business(business_id: int, data: dict, user_id: int,
         return {"status": "error", "message": "Forbidden.",
                 "data": None}, 403
     merged = {**b.to_dict(), **data}
-    err = validate_business(merged)
+    err = validate_business(merged) or _validate_hours(data)
+    if not err and ("latitude" in data or "longitude" in data):
+        err = validate_coordinates(merged["latitude"], merged["longitude"])
     if err:
         return {"status": "error", "message": err, "data": None}, 400
     _apply_fields(b, data)
+    old_image = b.image
     if image_file and getattr(image_file, "filename", ""):
         try:
-            new_path = save_image(image_file, base_dir, "business_images")
+            b.image = save_image(image_file, base_dir, "business_images")
         except ValueError as e:
             return {"status": "error", "message": str(e), "data": None}, 400
-        delete_image(base_dir, b.image)
-        b.image = new_path
+    elif data.get("remove_image") is True:
+        b.image = None
     db.session.commit()
+    if old_image != b.image:
+        delete_image(base_dir, old_image)
     return {"status": "success", "message": "Business updated.",
             "data": b.to_dict()}, 200
 
@@ -186,8 +197,9 @@ def add_photos(business_id: int, files: list, data: dict, user_id: int,
             "data": b.to_dict()}, 201
 
 
-def remove_photo(business_id: int, index: int, user_id: int,
-                 is_admin: bool = False, base_dir: str = "."):
+def change_photo(business_id: int, index: int, user_id: int,
+                 is_admin: bool = False, base_dir: str = ".", *,
+                 expected_url=None, data=None, image_file=None):
     b, error = _owned_business(business_id, user_id, is_admin)
     if error:
         return error
@@ -195,11 +207,34 @@ def remove_photo(business_id: int, index: int, user_id: int,
     if index < 0 or index >= len(photos):
         return {"status": "error", "message": "Photo not found.",
                 "data": None}, 404
-    removed = photos.pop(index)
-    delete_image(base_dir, removed.get("url"))
+    photo = photos[index]
+    old_url = photo.get("url")
+    if expected_url is not None and old_url != expected_url:
+        return {"status": "error", "message": "The gallery changed. Reload and try again.",
+                "data": None}, 409
+    if data is None:
+        photos.pop(index)
+        message = "Photo removed."
+    else:
+        if "kind" in data:
+            kind = str(data["kind"]).strip().lower()
+            if kind not in PHOTO_KINDS:
+                return {"status": "error", "message": "Photo type must be spot, menu or food.",
+                        "data": None}, 400
+            photo["kind"] = kind
+        if "caption" in data:
+            photo["caption"] = str(data["caption"] or "").strip()[:120]
+        if getattr(image_file, "filename", ""):
+            try:
+                photo["url"] = save_image(image_file, base_dir, "business_photos")
+            except ValueError as e:
+                return {"status": "error", "message": str(e), "data": None}, 400
+        message = "Photo updated."
     b.photos = json.dumps(photos)
     db.session.commit()
-    return {"status": "success", "message": "Photo removed.",
+    if data is None or photo.get("url") != old_url:
+        delete_image(base_dir, old_url)
+    return {"status": "success", "message": message,
             "data": b.to_dict()}, 200
 
 

@@ -4,6 +4,7 @@ import re
 from datetime import datetime
 
 from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
+from utils.storage import upload_root
 
 
 def success(data=None, message="OK", code=200):
@@ -14,7 +15,7 @@ def error(message="Error", code=400):
     return {"status": "error", "message": message, "data": None}, code
 
 
-def paginate_query(query, page: int = 1, per_page: int = 10):
+def _paginate(source, page, per_page, count, slice_items):
     try:
         page = int(page or 1)
     except (TypeError, ValueError):
@@ -25,8 +26,8 @@ def paginate_query(query, page: int = 1, per_page: int = 10):
         per_page = 10
     page = max(page, 1)
     per_page = min(max(per_page, 1), 50)
-    total = query.count()
-    items = query.offset((page - 1) * per_page).limit(per_page).all()
+    total = count(source)
+    items = slice_items(source, (page - 1) * per_page, per_page)
     return {
         "items": items,
         "meta": {
@@ -36,6 +37,16 @@ def paginate_query(query, page: int = 1, per_page: int = 10):
             "pages": (total + per_page - 1) // per_page,
         },
     }
+
+
+def paginate_query(query, page=1, per_page=10):
+    return _paginate(query, page, per_page, lambda q: q.count(),
+                     lambda q, start, size: q.offset(start).limit(size).all())
+
+
+def paginate_items(items, page=1, per_page=10):
+    return _paginate(items, page, per_page, len,
+                     lambda rows, start, size: rows[start:start + size])
 
 
 def slugify(text: str) -> str:
@@ -50,7 +61,7 @@ def timestamp_prefix() -> str:
 
 def ensure_upload_dirs(base_dir: str) -> None:
     for sub in ("business_images", "business_photos", "product_images", "post_images"):
-        os.makedirs(os.path.join(base_dir, "uploads", sub), exist_ok=True)
+        os.makedirs(os.path.join(upload_root(base_dir), sub), exist_ok=True)
 
 
 def optional_user_id():

@@ -15,18 +15,18 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        working-directory: backend
+        working-directory: bongao_tambayan_finder/backend
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Run tests
-        working-directory: backend
+        working-directory: bongao_tambayan_finder/backend
         env:
           AUTO_BACKUP: "0"
         run: python -W ignore -m unittest discover -s tests -v
 
   frontend:
-    name: Frontend build
+    name: Frontend build and browser tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,10 +34,19 @@ jobs:
         with:
           node-version: "20"
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: bongao_tambayan_finder/frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r bongao_tambayan_finder/backend/requirements.txt
       - name: Install dependencies
-        working-directory: frontend
+        working-directory: bongao_tambayan_finder/frontend
         run: npm ci
       - name: Build
-        working-directory: frontend
+        working-directory: bongao_tambayan_finder/frontend
         run: npm run build
+      - name: Browser tests
+        working-directory: bongao_tambayan_finder/frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e

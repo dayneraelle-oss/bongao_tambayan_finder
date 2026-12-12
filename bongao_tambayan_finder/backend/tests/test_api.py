@@ -9,9 +9,13 @@ import os
 import shutil
 import tempfile
 import unittest
+from datetime import datetime, timezone
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from app import create_app
 from database.connection import db
+from models.business import Business
 from models.user import User
 
 
@@ -23,6 +27,7 @@ class ApiTestCase(unittest.TestCase):
             cls.tmp, "test.db")
         os.environ["JWT_SECRET_KEY"] = "test-secret"
         os.environ["AUTO_BACKUP"] = "0"
+        os.environ["AUTO_APPROVE_BUSINESSES"] = "0"
         os.environ["ALLOW_DEV_TOKENS"] = "1"
         os.environ.pop("SMTP_HOST", None)
         os.environ.pop("SMTP_FROM", None)
@@ -45,9 +50,6 @@ class ApiTestCase(unittest.TestCase):
         owner = cls.client.post("/api/auth/register", json={
             "name": "Owner One", "email": "owner@test.local",
             "password": "owner123", "role": "owner"})
-        owner_data = owner.get_json()["data"]
-        cls.client.post("/api/auth/verify-email",
-                        json={"token": owner_data["dev_token"]})
         owner_login = cls.client.post("/api/auth/login", json={
             "email": "owner@test.local", "password": "owner123"})
         cls.owner_token = owner_login.get_json()["data"]["token"]
@@ -55,9 +57,6 @@ class ApiTestCase(unittest.TestCase):
         user = cls.client.post("/api/auth/register", json={
             "name": "Juan User", "email": "user@test.local",
             "password": "user123", "role": "user"})
-        user_data = user.get_json()["data"]
-        cls.client.post("/api/auth/verify-email",
-                        json={"token": user_data["dev_token"]})
         user_login = cls.client.post("/api/auth/login", json={
             "email": "user@test.local", "password": "user123"})
         cls.user_token = user_login.get_json()["data"]["token"]
@@ -89,15 +88,20 @@ class ApiTestCase(unittest.TestCase):
             "password": "owner123"})
         self.assertEqual(resp.status_code, 409)
 
-    def test_02b_unverified_login_blocked(self):
-        reg = self.client.post("/api/auth/register", json={
-            "name": "Unverified", "email": "unverified@test.local",
-            "password": "pass123", "role": "user"})
+    def test_02b_registration_allows_immediate_login_without_email(self):
+        with patch("services.mail_service.send_mail") as send:
+            reg = self.client.post("/api/auth/register", json={
+                "name": "Unverified", "email": "unverified@test.local",
+                "password": "pass123", "role": "user"})
+            send.assert_not_called()
         self.assertEqual(reg.status_code, 201)
+        payload = reg.get_json()["data"]
+        self.assertNotIn("dev_token", payload)
+        self.assertFalse(payload["user"]["email_verified"])
         login = self.client.post("/api/auth/login", json={
             "email": "unverified@test.local", "password": "pass123"})
-        self.assertEqual(login.status_code, 403)
-        self.assertTrue(login.get_json()["data"]["requires_verification"])
+        self.assertEqual(login.status_code, 200)
+        self.assertIn("token", login.get_json()["data"])
 
     def test_03_create_businesses_with_amenities(self):
         forbidden = self.client.post("/api/businesses", headers=self.auth(self.user_token),
@@ -282,29 +286,11 @@ class ApiTestCase(unittest.TestCase):
             self.assertEqual(served.status_code, 200)
             self.assertEqual(len(served.data), len(png))
 
-    def test_14_email_verification_and_reset(self):
+    def test_14_password_reset(self):
         reg = self.client.post("/api/auth/register", json={
             "name": "Verify User", "email": "verify@test.local",
             "password": "verify123", "role": "user"})
         self.assertEqual(reg.status_code, 201, reg.get_json())
-        payload = reg.get_json()["data"]
-        self.assertFalse(payload["user"]["email_verified"])
-        verify_token = payload.get("dev_token")
-        self.assertTrue(verify_token)
-        self.assertNotIn("token", payload)
-
-        # cannot login before verification
-        blocked = self.client.post("/api/auth/login", json={
-            "email": "verify@test.local", "password": "verify123"})
-        self.assertEqual(blocked.status_code, 403)
-
-        bad = self.client.post("/api/auth/verify-email", json={"token": "nope"})
-        self.assertEqual(bad.status_code, 400)
-        ok = self.client.post("/api/auth/verify-email", json={"token": verify_token})
-        self.assertEqual(ok.status_code, 200, ok.get_json())
-        self.assertTrue(ok.get_json()["data"]["email_verified"])
-        again = self.client.post("/api/auth/verify-email", json={"token": verify_token})
-        self.assertEqual(again.status_code, 400)
 
         forgot = self.client.post("/api/auth/forgot-password",
                                   json={"email": "verify@test.local"})
@@ -324,15 +310,6 @@ class ApiTestCase(unittest.TestCase):
         self.assertEqual(self.client.post("/api/auth/reset-password", json={
             "token": reset_token, "password": "newpass123"}).status_code, 400)
 
-        # resend for an unverified account
-        reg2 = self.client.post("/api/auth/register", json={
-            "name": "Needs Verify", "email": "needsverify@test.local",
-            "password": "verify123", "role": "user"})
-        self.assertEqual(reg2.status_code, 201)
-        resend = self.client.post("/api/auth/resend-verification",
-                                  json={"email": "needsverify@test.local"})
-        self.assertEqual(resend.status_code, 200)
-        self.assertTrue(resend.get_json()["data"].get("dev_token"))
         unknown = self.client.post("/api/auth/forgot-password",
                                    json={"email": "ghost@test.local"})
         self.assertEqual(unknown.status_code, 200)
@@ -374,10 +351,22 @@ class ApiTestCase(unittest.TestCase):
             content_type="multipart/form-data")
         self.assertEqual(bad.status_code, 403)
 
-        removed = self.client.delete(f"/api/businesses/{bid}/photos/0", headers=auth)
+        path = f"/api/businesses/{bid}/photos/0"
+        rejected = self.client.patch(path, headers=self.auth(self.user_token), json={"caption": "No"})
+        self.assertEqual(rejected.status_code, 403)
+        edited = self.client.patch(path, headers=auth, data={
+            "kind": "food", "caption": "Updated", "image": (io.BytesIO(png), "replacement.png")})
+        self.assertEqual(edited.status_code, 200, edited.get_json())
+        replacement = edited.get_json()["data"]["photos"][0]
+        self.assertEqual((replacement["kind"], replacement["caption"]), ("food", "Updated"))
+        self.assertNotEqual(replacement["url"], photos[0]["url"])
+        self.assertEqual(self.client.get("/" + photos[0]["url"]).status_code, 404)
+        stale = self.client.delete(path, headers=auth, query_string={"expected_url": photos[0]["url"]})
+        self.assertEqual(stale.status_code, 409)
+        removed = self.client.delete(path, headers=auth, query_string={"expected_url": replacement["url"]})
         self.assertEqual(removed.status_code, 200, removed.get_json())
         self.assertEqual(len(removed.get_json()["data"]["photos"]), 1)
-        self.assertEqual(self.client.get("/" + photos[0]["url"]).status_code, 404)
+        self.assertEqual(self.client.get("/" + replacement["url"]).status_code, 404)
 
     def test_16_refresh_token_flow(self):
         login = self.client.post("/api/auth/login", json={
@@ -396,6 +385,196 @@ class ApiTestCase(unittest.TestCase):
             "/api/auth/refresh",
             headers={"Authorization": f"Bearer {data['token']}"})
         self.assertEqual(wrong.status_code, 422)
+
+    def test_17_owner_can_use_dashboard_immediately_after_reset(self):
+        email = "reset-owner@test.local"
+        old_password = "old-owner123"
+        new_password = "new-owner123"
+        registered = self.client.post("/api/auth/register", json={
+            "name": "Reset Owner", "email": email, "password": old_password,
+            "role": "owner"})
+        self.assertEqual(registered.status_code, 201, registered.get_json())
+        with patch("services.mail_service.send_mail", return_value=False):
+            forgot = self.client.post("/api/auth/forgot-password", json={"email": email})
+        reset_token = forgot.get_json()["data"]["dev_token"]
+
+        # Both logins have the same JWT iat second, but straddle the reset.
+        second = datetime.now(timezone.utc).replace(microsecond=0)
+        with patch("flask_jwt_extended.tokens.datetime") as jwt_clock, \
+                patch("controllers.auth_controller.datetime") as reset_clock, \
+                patch("controllers.auth_controller.time") as login_clock:
+            jwt_clock.now.return_value = second
+            reset_clock.utcnow.return_value = second.replace(tzinfo=None, microsecond=500000)
+            login_clock.return_value = second.timestamp() + 0.25
+            old_login = self.client.post("/api/auth/login", json={
+                "email": email, "password": old_password})
+            self.assertEqual(old_login.status_code, 200, old_login.get_json())
+            old_session = old_login.get_json()["data"]
+
+            reset = self.client.post("/api/auth/reset-password", json={
+                "token": reset_token, "password": new_password})
+            self.assertEqual(reset.status_code, 200, reset.get_json())
+            login_clock.return_value = second.timestamp() + 0.75
+            login = self.client.post("/api/auth/login", json={
+                "email": email.upper(), "password": new_password})
+            self.assertEqual(login.status_code, 200, login.get_json())
+            session = login.get_json()["data"]
+            self.assertEqual(session["user"]["role"], "owner")
+
+            mine = self.client.get("/api/businesses/mine", headers=self.auth(session["token"]))
+            self.assertEqual(mine.status_code, 200, mine.get_json())
+            refreshed = self.client.post("/api/auth/refresh", headers=self.auth(session["refresh_token"]))
+            self.assertEqual(refreshed.status_code, 200, refreshed.get_json())
+            new_access = refreshed.get_json()["data"]["token"]
+            self.assertEqual(self.client.get("/api/businesses/mine", headers=self.auth(new_access)).status_code, 200)
+
+        self.assertEqual(self.client.get("/api/businesses/mine", headers=self.auth(old_session["token"])).status_code, 401)
+        self.assertEqual(self.client.post("/api/auth/refresh", headers=self.auth(old_session["refresh_token"])).status_code, 401)
+
+    def test_18_reset_email_uses_public_frontend_and_no_dev_token(self):
+        config = {"PUBLIC_BASE_URL": "https://finder.example.com/app/",
+                  "SMTP_HOST": "smtp.example.com", "SMTP_FROM": "reset@example.com",
+                  "ALLOW_DEV_TOKENS": False}
+        with patch.dict(self.app.config, config), patch(
+                "services.mail_service.send_mail", return_value=True) as send:
+            body = self.client.post("/api/auth/forgot-password", json={
+                "email": "unverified@test.local"}, headers={"Host": "localhost"}).get_json()
+            self.assertEqual(body["data"], {})
+            send.assert_called_once()
+            self.assertEqual(send.call_args.args[0], "unverified@test.local")
+            url = urlsplit(send.call_args.args[2].splitlines()[1])
+            self.assertEqual((url.scheme, url.netloc, url.path),
+                             ("https", "finder.example.com", "/app/auth/reset"))
+            token = parse_qs(url.query)["token"][0]
+            reset = self.client.post("/api/auth/reset-password", json={
+                "token": token, "password": "newpass123"})
+            self.assertEqual(reset.status_code, 200, reset.get_json())
+            for invalid in ("", "http://localhost:5000/app", "https://127.0.0.1/app"):
+                with self.subTest(invalid=invalid):
+                    send.reset_mock()
+                    self.app.config["PUBLIC_BASE_URL"] = invalid
+                    with self.assertLogs(self.app.logger, level="ERROR"):
+                        rejected = self.client.post("/api/auth/forgot-password", json={
+                            "email": "unverified@test.local"}).get_json()
+                    self.assertEqual(rejected, body)
+                    send.assert_not_called()
+
+    def test_19_coordinate_validation_and_multipart_clears(self):
+        headers = self.auth(self.owner_token)
+        listing = {"name": "Coordinate Test", "category": "cafe",
+                   "address": "Old address", "opening_hours": "9 AM"}
+        pairs = [{"latitude": 91, "longitude": 119},
+                 {"latitude": 5, "longitude": -181},
+                 {"latitude": "NaN", "longitude": 119},
+                 {"latitude": 5, "longitude": "inf"},
+                 {"latitude": True, "longitude": 119}, {"latitude": 5}]
+        for pair in pairs:
+            with self.subTest(pair=pair):
+                response = self.client.post("/api/businesses", headers=headers, json={**listing, **pair})
+                self.assertEqual(response.status_code, 400)
+        created = self.client.post("/api/businesses", headers=headers, json={
+            **listing, "latitude": 0, "longitude": 0})
+        self.assertEqual(created.status_code, 201)
+        bid = created.get_json()["data"]["id"]
+        path = f"/api/businesses/{bid}"
+        for data in ({"latitude": ""}, {"longitude": "not-numeric"}):
+            response = self.client.put(path, headers=headers, data=data)
+            self.assertEqual(response.status_code, 400)
+        data = self.client.get(path, headers=headers).get_json()["data"]
+        self.assertEqual((data["latitude"], data["longitude"]), (0, 0))
+        cleared = self.client.put(path, headers=headers, content_type="multipart/form-data", data={
+            "latitude": "", "longitude": "", "address": "", "opening_hours": ""})
+        self.assertEqual(cleared.status_code, 200, cleared.get_json())
+        data = self.client.get(path, headers=headers).get_json()["data"]
+        self.assertEqual((data["latitude"], data["longitude"]), (None, None))
+        self.assertEqual((data["address"], data["opening_hours"]), ("", ""))
+        self.assertEqual(self.client.get("/api/businesses/search?lat=91&lng=119").status_code, 400)
+
+    def test_20_search_and_map_report_totals_and_page_stably(self):
+        with self.app.app_context():
+            owner = User.query.filter_by(email="owner@test.local").one()
+            db.session.add_all([Business(name=f"Pagination fixture {i}", category="cafe",
+                                         owner_id=owner.id, is_approved=True,
+                                         latitude=5 if i < 52 else 91, longitude=119)
+                                for i in range(53)])
+            db.session.commit()
+        base = "/api/businesses/search?q=Pagination+fixture"
+        for suffix, total, size in (("", 53, 10), ("&has_location=1&per_page=50", 52, 50),
+                                    ("&lat=5&lng=119&sort_by=distance&per_page=50", 52, 50)):
+            with self.subTest(suffix=suffix):
+                results = [self.client.get(f"{base}{suffix}&page={n}").get_json()["data"]
+                           for n in (1, 2)]
+                self.assertEqual([r["meta"]["total"] for r in results], [total, total])
+                self.assertEqual([len(r["items"]) for r in results], [size, min(size, total - size)])
+                ids = [b["id"] for r in results for b in r["items"]]
+                self.assertEqual(ids, sorted(set(ids)))
+
+    def test_21_pending_preview_only_for_owner_and_admin(self):
+        pending = self.client.post("/api/businesses", headers=self.auth(self.owner_token),
+                                   json={"name": "Pending preview", "category": "cafe"})
+        bid = pending.get_json()["data"]["id"]
+        base = f"/api/businesses/{bid}"
+        for headers, code in ((self.auth(self.owner_token), 200), (self.auth(self.admin_token), 200),
+                              (self.auth(self.user_token), 404), ({}, 404)):
+            for suffix in ("", "/reviews", "/posts"):
+                with self.subTest(code=code, suffix=suffix):
+                    response = self.client.get(base + suffix, headers=headers)
+                    self.assertEqual(response.status_code, code)
+                    if code == 200 and not suffix:
+                        self.assertFalse(response.get_json()["data"]["is_approved"])
+        response = self.client.post(base + "/reviews", headers=self.auth(self.owner_token),
+                                    json={"rating": 5})
+        self.assertEqual(response.status_code, 404)
+
+
+    def test_22_auto_approval_publishes_owner_creation_without_verification(self):
+        listing = {"name": "Automatically published cafe", "category": "cafe"}
+        with patch.dict(self.app.config, {"AUTO_APPROVE_BUSINESSES": True}):
+            response = self.client.post("/api/businesses", headers=self.auth(self.owner_token), json=listing)
+            self.assertEqual(response.status_code, 201, response.get_json())
+            data = response.get_json()["data"]
+            self.assertTrue(data["is_approved"])
+            self.assertFalse(data["is_verified"])
+            self.assertEqual(self.client.get(f"/api/businesses/{data['id']}").status_code, 200)
+            forbidden = self.client.post("/api/businesses", headers=self.auth(self.user_token), json=listing)
+            self.assertEqual(forbidden.status_code, 403)
+
+    def test_23_author_can_manage_photo_post_without_recreating_it(self):
+        png = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+        owner = self.auth(self.owner_token)
+        other = self.auth(self.user_token)
+        response = self.client.post(f"/api/businesses/{self.near_id}/posts", headers=owner, data={
+            "caption": "Original", "image": (io.BytesIO(png), "original.png")})
+        self.assertEqual(response.status_code, 201, response.get_json())
+        self.assertIn("Anyone can view it", response.get_json()["message"])
+        original = response.get_json()["data"]
+        # Visitors can discover the same post from the feed and listing, and
+        # fetch its actual image without an account.
+        listing = self.client.get(f"/api/businesses/{self.near_id}/posts").get_json()["data"]
+        feed = self.client.get("/api/feed").get_json()["data"]["items"]
+        for posts in (listing, feed):
+            match = next(p for p in posts if p["id"] == original["id"])
+            self.assertEqual(match["image"], original["image"])
+        with self.client.get("/" + original["image"]) as image:
+            self.assertEqual(image.status_code, 200)
+            self.assertEqual(image.mimetype, "image/png")
+            self.assertTrue(image.data.startswith(b"\x89PNG\r\n\x1a\n"))
+        path = f"/api/posts/{original['id']}"
+        self.assertEqual(self.client.post(path + "/like", headers=other).status_code, 200)
+        self.assertEqual(self.client.patch(path, headers=other, json={"caption": "No"}).status_code, 403)
+        self.assertEqual(self.client.delete(path, headers=other).status_code, 403)
+        changed = self.client.patch(path, headers=owner, data={
+            "caption": "Updated", "image": (io.BytesIO(png), "replacement.png")})
+        self.assertEqual(changed.status_code, 200, changed.get_json())
+        data = changed.get_json()["data"]
+        self.assertEqual((data["caption"], data["id"], data["like_count"]), ("Updated", original["id"], 1))
+        self.assertNotEqual(original["image"], data["image"])
+        self.assertEqual(self.client.get("/" + original["image"]).status_code, 404)
+        removed = self.client.patch(path, headers=owner, json={"remove_image": True})
+        self.assertIsNone(removed.get_json()["data"]["image"])
+        self.assertEqual(self.client.get("/" + data["image"]).status_code, 404)
+        self.assertEqual(self.client.delete(path, headers=owner).status_code, 200)
 
 
 if __name__ == "__main__":

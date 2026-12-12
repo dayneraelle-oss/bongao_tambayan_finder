@@ -32,7 +32,7 @@ npm install
 npm run build
 cd ../backend
 python run_noreload.py
-# open http://127.0.0.1:5000  (redirects to /app)
+# open http://localhost:5000  (redirects to /app)
 ```
 
 Optional frontend hot-reload while developing (API is proxied to Flask on
@@ -58,6 +58,14 @@ Frontend (optional): copy `frontend/.env.example` to `frontend/.env`:
 
 - `VITE_API_BASE_URL` - API base URL (leave empty for same-origin/Vite proxy)
 
+Accounts use email and password and can sign in immediately after registration.
+For password reset, configure SMTP and set `PUBLIC_BASE_URL` in the deployed
+backend to the public HTTPS frontend URL, including `/app` when Flask serves it.
+Leave `ALLOW_DEV_TOKENS=0` in production. After restarting the backend, request
+a reset for a test account, check its inbox (and spam folder), open the emailed
+link on a second device, and confirm that you can sign in with the new password.
+Existing Google-only accounts can use **Forgot password?** to set a password.
+
 ## Admin account
 
 Admins cannot self-register via the public UI. Bootstrap the first one with the
@@ -68,8 +76,9 @@ CLI (re-running it promotes an existing account or resets the password):
 python create_admin.py --email admin@example.com --password "change-me"
 ```
 
-New listings submitted by owners are pending until an admin approves them from
-the admin dashboard.
+Set `AUTO_APPROVE_BUSINESSES=1` in the backend environment to publish new owner
+listings automatically. With the setting off, admins approve them from the admin
+dashboard. Changes to the setting apply to new listings only.
 
 ## Features
 
@@ -88,11 +97,17 @@ the admin dashboard.
 
 ### Owner uploads
 
-Register with the **owner** role, then open `/owner`:
+Register as a **Business owner**, then log in with your account email and password.
+You'll land on the owner dashboard (`/app/owner` when served by Flask):
 
 - **Create spot** — name, category, address, contact, hours, price range, map location, amenities, and a photo of the place.
 - **Manage → Add product** — menu item name, price, description, availability, and a food photo.
 - **Manage → Post photos of your place or food** — caption + photo, shown in the public feed.
+
+On **Manage**, you can replace or remove the cover photo, edit or remove gallery
+photos, and edit or delete your posts. Editing a post keeps its likes and comments.
+
+To add a map pin to a new or existing spot, enter its address and select **Find business address**, or click its exact location on the map. Confirm the pin and save the listing. Once approved, visitors can click the address to open its pin on the public map.
 
 Images are saved in `backend/uploads/` and served at `/uploads/...` (PNG/JPG/WebP/GIF, max 5 MB).
 
@@ -131,6 +146,22 @@ python wsgi.py
 
 `backend/Procfile` is included for platforms that use it (`web: python wsgi.py`).
 
+### Vercel frontend and Render backend
+
+- On Render, deploy the Flask backend as a **Web Service**. Set the root directory
+  to `bongao_tambayan_finder/backend`, the build command to
+  `pip install -r requirements.txt`, the start command to `gunicorn wsgi:app`,
+  and the health check path to `/health`.
+- On Vercel, set the root directory to `bongao_tambayan_finder/frontend`.
+  The `vercel.json` rewrites forward same-origin `/api` and `/uploads` requests
+  to `https://bongao-tambayan-finders.onrender.com` before the SPA fallback.
+  If `VITE_API_BASE_URL` is set, frontend API calls go directly to that origin;
+  use the Render URL without an `/api` suffix. Redeploy after changing this variable.
+- To verify the connection, check that the Render `/health` endpoint and the
+  Vercel `/api/businesses` endpoint both return `200` with JSON. If Render
+  returns `404` for `/health`, confirm the Web Service URL and deployment status
+  in the Render dashboard before troubleshooting Vercel.
+
 ## Project layout
 
 ```
@@ -150,10 +181,13 @@ backend/              all Python backend code in one folder
 frontend/             React SPA (Vite)
 ```
 
+## In-app notifications
+
+Open the bell in the header while signed in to see updates such as listing approvals, review activity, and report outcomes. You can mark alerts as read individually or all at once.
+
 ## Known limitations
 
 - Report queue has no audit-log history or bulk actions yet
-- No email verification / password reset, notifications, or owner review replies
 - Single photo per listing (seller posts allow one image each)
 - No per-day opening hours, events, or promos
 - PostgreSQL configured by default; set `DATABASE_URL` to SQLite for simple local dev

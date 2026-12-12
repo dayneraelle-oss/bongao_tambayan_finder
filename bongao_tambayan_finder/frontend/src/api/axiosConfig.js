@@ -5,8 +5,7 @@ import { appPath } from '../utils/appBase.js';
 const api = axios.create({ baseURL: API_BASE_URL });
 
 const NO_REFRESH = [
-  API.login, API.register, API.refresh, API.verifyEmail,
-  API.resendVerification, API.forgotPassword, API.resetPassword,
+  API.login, API.register, API.refresh, API.forgotPassword, API.resetPassword,
 ];
 let refreshPromise = null;
 
@@ -28,7 +27,7 @@ function refreshAccessToken() {
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('tf_token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (token && !NO_REFRESH.includes(config.url)) config.headers.Authorization = `Bearer ${token}`;
   if (config.data instanceof FormData) delete config.headers['Content-Type'];
   else config.headers['Content-Type'] = config.headers['Content-Type'] || 'application/json';
   return config;

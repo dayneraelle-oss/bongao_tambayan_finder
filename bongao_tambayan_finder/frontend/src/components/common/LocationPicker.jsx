@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
 import Button from './Button.jsx';
 import { reverseGeocode, searchPlaces } from '../../services/geoService.js';
+import { mapPinIcon } from '../../utils/mapLocation.js';
 
 const DEFAULT_CENTER = [5.029, 119.773];
 const round6 = (n) => Math.round(n * 1e6) / 1e6;
@@ -11,12 +12,14 @@ const toNum = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
-export default function LocationPicker({ latitude, longitude, onChange, height = 320 }) {
+export default function LocationPicker({ latitude, longitude, address = '', onChange, height = 320 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
   const placeRef = useRef(null);
   const onChangeRef = useRef(onChange);
+  const addressRef = useRef(address);
+  const placementVersion = useRef(0);
   const lastEmit = useRef({ lat: null, lng: null });
   const reverseTimer = useRef(null);
   const [query, setQuery] = useState('');
@@ -26,8 +29,10 @@ export default function LocationPicker({ latitude, longitude, onChange, height =
   const [status, setStatus] = useState('');
   const [coords, setCoords] = useState({ lat: toNum(latitude), lng: toNum(longitude) });
   onChangeRef.current = onChange;
+  addressRef.current = address;
 
   const emit = (lat, lng, address) => {
+    placementVersion.current += 1;
     const rLat = round6(lat);
     const rLng = round6(lng);
     lastEmit.current = { lat: rLat, lng: rLng };
@@ -45,10 +50,7 @@ export default function LocationPicker({ latitude, longitude, onChange, height =
       const initialLng = toNum(longitude);
       const initial = initialLat !== null && initialLng !== null
         ? [initialLat, initialLng] : DEFAULT_CENTER;
-      const pinIcon = L.divIcon({
-        className: 'tambayan-pin', html: '<span></span>',
-        iconSize: [22, 22], iconAnchor: [11, 11],
-      });
+      const pinIcon = mapPinIcon(L);
       map = L.map(containerRef.current, { scrollWheelZoom: true }).setView(
         initial, initialLat !== null ? 15 : 13,
       );
@@ -60,11 +62,15 @@ export default function LocationPicker({ latitude, longitude, onChange, height =
 
       const reverse = (lat, lng) => {
         if (reverseTimer.current) clearTimeout(reverseTimer.current);
+        if (addressRef.current.trim()) return;
+        const version = placementVersion.current;
         // Keep public geocoder traffic low and share the service queue.
         reverseTimer.current = window.setTimeout(async () => {
           try {
             const address = await reverseGeocode(lat, lng);
-            if (address) onChangeRef.current?.({ latitude: round6(lat), longitude: round6(lng), address });
+            if (!cancelled && address && version === placementVersion.current && !addressRef.current.trim()) {
+              onChangeRef.current?.({ address });
+            }
           } catch { /* coordinates remain usable when address lookup is unavailable */ }
         }, 1100);
       };
@@ -111,10 +117,12 @@ export default function LocationPicker({ latitude, longitude, onChange, height =
     placeRef.current?.(lat, lng, { fly: true, shouldReverse: false });
   }, [latitude, longitude, mapReady]);
 
-  const runSearch = async () => {
-    const q = query.trim();
-    if (!q) return;
+  const runSearch = async (value = query) => {
+    const q = value.trim();
+    if (!q || searching || !mapReady) return;
+    setQuery(q);
     setSearching(true);
+    setResults([]);
     setStatus('Searching OpenStreetMap...');
     try {
       const { results: found } = await searchPlaces(q);
@@ -163,8 +171,12 @@ export default function LocationPicker({ latitude, longitude, onChange, height =
           placeholder="Search a place, street, or landmark..."
           aria-label="Search for a location"
         />
-        <Button type="button" onClick={runSearch} disabled={searching || !mapReady}>
+        <Button type="button" onClick={() => runSearch()} disabled={searching || !mapReady}>
           {searching ? 'Searching...' : 'Search'}
+        </Button>
+        <Button type="button" variant="secondary" onClick={() => runSearch(address)}
+          disabled={searching || !mapReady || !address.trim()}>
+          📍 Find business address
         </Button>
         <Button type="button" variant="secondary" onClick={useMyLocation} disabled={!mapReady}>
           Use my location

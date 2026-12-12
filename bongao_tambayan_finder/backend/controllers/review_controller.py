@@ -5,6 +5,7 @@ from database.connection import db
 from models.business import Business
 from models.notification import Notification
 from models.review import Review
+from models.user import User
 from services import business_service
 from utils.validator import validate_review
 
@@ -41,9 +42,13 @@ def add_or_update_review(business_id: int, user_id: int, data: dict):
             "data": review.to_dict()}, code
 
 
-def list_reviews(business_id: int):
+def list_reviews(business_id: int, user_id: int | None = None):
     b = Business.query.get(business_id)
-    if not b or not b.is_approved:
+    viewer = None
+    if b and not b.is_approved and user_id is not None:
+        viewer = db.session.get(User, user_id)
+    if not b or (not b.is_approved and not (
+            viewer and (viewer.id == b.owner_id or viewer.role == "admin"))):
         return {"status": "error", "message": "Business not found.",
                 "data": None}, 404
     items = (Review.query.filter_by(business_id=business_id)

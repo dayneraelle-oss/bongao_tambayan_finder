@@ -3,6 +3,7 @@ import json
 from datetime import datetime
 
 from database.connection import db
+from utils.opening_hours import open_status
 
 
 def _json_list(value) -> list:
@@ -72,7 +73,7 @@ class Business(db.Model):
     def promo_list(self) -> list[dict]:
         return _json_list(self.promos)
 
-    def to_dict(self, include_relations: bool = False) -> dict:
+    def to_dict(self, include_relations: bool = False, now=None) -> dict:
         data = {
             "id": self.id,
             "owner_id": self.owner_id,
@@ -90,6 +91,7 @@ class Business(db.Model):
             "image": self.image,
             "photos": self.photo_list,
             "hours": self.hours_list,
+            "is_open_now": open_status(self.hours_list, now),
             "events": self.event_list,
             "promos": self.promo_list,
             "amenities": self.amenity_keys,

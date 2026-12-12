@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import businessService from '../../services/businessService.js';
 import reviewService from '../../services/reviewService.js';
 import favoriteService from '../../services/favoriteService.js';
 import postService from '../../services/postService.js';
 import ProductCard from '../../components/business/ProductCard.jsx';
+import BusinessAddress from '../../components/business/BusinessAddress.jsx';
 import ReviewCard from '../../components/business/ReviewCard.jsx';
 import PostCard from '../../components/business/PostCard.jsx';
 import RatingStars from '../../components/common/RatingStars.jsx';
@@ -12,27 +13,45 @@ import LoadingSpinner from '../../components/common/LoadingSpinner.jsx';
 import MapEmbed from '../../components/common/MapEmbed.jsx';
 import useAuth from '../../hooks/useAuth.js';
 import { getError, imageUrl } from '../../utils/helpers.js';
+import { hoursStatus, WEEKDAYS } from '../../utils/weeklyHours.js';
 import { categoryLabel, amenityLabel, amenityIcon } from '../../constants/catalog.js';
 
 export default function BusinessDetailsScreen() {
   const { id } = useParams();
-  const { user } = useAuth();
-  const [biz, setBiz] = useState(null);
-  const [reviews, setReviews] = useState([]);
-  const [posts, setPosts] = useState([]);
-  const [error, setError] = useState('');
+  const { user, token } = useAuth();
+  return <ListingDetails key={`${id}:${user?.id ?? (token ? 'session' : 'guest')}`} id={id} user={user} />;
+}
 
-  const load = async () => {
-    try {
-      const [b, r, p] = await Promise.all([
-        businessService.get(id),
-        reviewService.list(id),
-        postService.forBusiness(id),
-      ]);
-      setBiz(b.data); setReviews(r.data); setPosts(p.data); setError('');
-    } catch (e) { setError(getError(e, 'Could not load this spot')); }
-  };
-  useEffect(() => { load(); }, [id]);
+function ListingDetails({ id, user }) {
+  const { hash } = useLocation();
+  const [biz, setBiz] = useState(null);
+  const [reviews, setReviews] = useState(null);
+  const [posts, setPosts] = useState(null);
+  const [error, setError] = useState('');
+  const [reviewError, setReviewError] = useState('');
+  const [postError, setPostError] = useState('');
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setError(''); setReviewError(''); setPostError('');
+    businessService.get(id)
+      .then(({ data }) => { if (active) setBiz(data); })
+      .catch((e) => { if (active) setError(getError(e, 'Could not load this spot')); });
+    reviewService.list(id)
+      .then(({ data }) => { if (active) setReviews(data); })
+      .catch(() => { if (active) setReviewError('Could not load reviews.'); });
+    postService.forBusiness(id)
+      .then(({ data }) => { if (active) setPosts(data); })
+      .catch(() => { if (active) setPostError('Could not load seller posts.'); });
+    return () => { active = false; };
+  }, [id, revision]);
+
+  useEffect(() => {
+    if (biz && posts && /^#post-\d+$/.test(hash)) {
+      document.getElementById(hash.slice(1))?.scrollIntoView();
+    }
+  }, [biz, posts, hash]);
 
   const toggleFavorite = async () => {
     if (!user) return;
@@ -49,7 +68,7 @@ export default function BusinessDetailsScreen() {
 
   const removeReview = async (review) => {
     if (!confirm('Delete your review?')) return;
-    try { await reviewService.remove(review.id); load(); }
+    try { await reviewService.remove(review.id); setRevision((n) => n + 1); }
     catch (e) { alert(getError(e)); }
   };
 
@@ -62,6 +81,7 @@ export default function BusinessDetailsScreen() {
         <div>
           <h1>
             {biz.name}{' '}
+            {!biz.is_approved && <span className="badge warning">Pending approval</span>}{' '}
             {biz.is_verified && <span className="badge verified">✓ Verified</span>}
           </h1>
           <RatingStars value={biz.avg_rating} total={biz.total_reviews} />
@@ -70,12 +90,24 @@ export default function BusinessDetailsScreen() {
           </p>
         </div>
       </div>
+      {!biz.is_approved && <p className="muted">Preview only. This listing isn’t visible to the public.</p>}
       <p>{biz.description}</p>
       <div className="info-grid">
-        <div><span>Address</span><b>{biz.address || '—'}</b></div>
+        <div><span>Address</span><b><BusinessAddress business={biz} /></b></div>
         <div><span>Contact</span><b>{biz.contact || '—'}</b></div>
-        <div><span>Hours</span><b>{biz.opening_hours || '—'}</b></div>
+        <div><span>Hours</span><b>{hoursStatus(biz.is_open_now)}</b>
+          {biz.opening_hours && <small>{biz.opening_hours}</small>}
+        </div>
       </div>
+      {biz.hours?.length > 0 && <details>
+        <summary>Weekly hours (Bongao local time)</summary>
+        <ul>{WEEKDAYS.map(([day, name]) => {
+          const row = biz.hours.find((entry) => entry?.day === day);
+          return <li key={day}>{name}: {!row ? 'Not set' : row.closed ? 'Closed' :
+            row.open === '00:00' && row.close === '24:00' ? 'Open 24 hours' :
+              `${row.open}–${row.close}${row.close < row.open ? ' (next day)' : ''}`}</li>;
+        })}</ul>
+      </details>}
 
       {(biz.photos || []).length > 0 && (
         <>
@@ -113,13 +145,13 @@ export default function BusinessDetailsScreen() {
         </>
       )}
 
-      {user ? (
+      {biz.is_approved && (user ? (
         <button className="btn secondary" onClick={toggleFavorite}>
           {biz.is_favorited ? '♥ Saved — click to remove' : '♡ Save this spot'}
         </button>
       ) : (
         <Link className="btn secondary" to="/auth/login">Log in to save</Link>
-      )}
+      ))}
 
       <h2>Location</h2>
       <MapEmbed lat={biz.latitude} lng={biz.longitude} name={biz.name} />
@@ -131,21 +163,24 @@ export default function BusinessDetailsScreen() {
       </div>
 
       <h2>Seller posts 📸</h2>
-      {posts.length ? posts.map((p) => <PostCard key={p.id} post={p} />)
-        : <p>No posts from this spot yet.</p>}
+      {postError ? <p role="status">{postError}</p> : !posts ? <p>Loading posts…</p>
+        : posts.length ? posts.map((p) => (
+          <div id={`post-${p.id}`} key={p.id}><PostCard post={p} readOnly={!biz.is_approved} /></div>
+        ))
+          : <p>No posts from this spot yet.</p>}
 
       <h2>
         Reviews{' '}
-        <Link to={`/business/${id}/review`}>
+        {biz.is_approved && <Link to={`/business/${id}/review`}>
           {biz.my_review ? 'Edit your review' : 'Write one'}
-        </Link>
+        </Link>}
       </h2>
-      {reviews.map((r) => (
+      {reviewError ? <p role="status">{reviewError}</p> : !reviews ? <p>Loading reviews…</p>
+        : !reviews.length ? <p>No reviews yet.</p> : reviews.map((r) => (
         <ReviewCard key={r.id} review={r}
           canDelete={Boolean(user && (user.id === r.user_id || user.role === 'admin'))}
           onDelete={removeReview} />
       ))}
-      {!reviews.length && <p>No reviews yet.</p>}
     </>
   );
 }

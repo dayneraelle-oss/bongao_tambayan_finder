@@ -29,10 +29,19 @@ const MESSAGES = {
   'auth/too-many-requests': 'Too many attempts. Please try again later.',
   'auth/network-request-failed': 'Network error. Check your connection.',
   'auth/operation-not-allowed': 'This sign-in method is not enabled in Firebase.',
+  'auth/unauthorized-domain': 'Google sign-in is not enabled for this site. Ask the site administrator to add this domain in Firebase Authentication.',
+  'auth/popup-blocked': 'Your browser blocked Google sign-in. Allow pop-ups for this site and try again.',
 };
 
 export function firebaseErrorMessage(error) {
   return MESSAGES[error?.code] || error?.message || 'Authentication failed.';
+}
+
+export function googleSignInLocalUrl() {
+  const url = new URL(window.location.href);
+  if (url.hostname !== '127.0.0.1') return null;
+  url.hostname = 'localhost';
+  return url.href;
 }
 
 const idTokenOf = (cred) => cred.user.getIdToken();

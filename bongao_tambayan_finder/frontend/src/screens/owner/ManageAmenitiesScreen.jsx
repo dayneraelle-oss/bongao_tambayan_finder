@@ -1,23 +1,18 @@
-import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useState } from 'react';
 import businessService from '../../services/businessService.js';
 import Button from '../../components/common/Button.jsx';
 import InputField from '../../components/common/InputField.jsx';
 import { AMENITIES } from '../../constants/catalog.js';
 import { getError } from '../../utils/helpers.js';
+import BusinessEditor from './BusinessEditor.jsx';
 
 export default function ManageAmenitiesScreen() {
-  const { id } = useParams();
-  const [biz, setBiz] = useState(null);
-  const [selected, setSelected] = useState([]);
+  return <BusinessEditor Form={AmenitiesForm} />;
+}
+
+function AmenitiesForm({ id, biz }) {
+  const [selected, setSelected] = useState(biz.amenities || []);
   const [msg, setMsg] = useState('');
-  useEffect(() => {
-    businessService.get(id).then((r) => {
-      setBiz(r.data);
-      setSelected(r.data.amenities || []);
-    });
-  }, [id]);
-  if (!biz) return <p>Loading...</p>;
 
   const toggle = (key) => setSelected((prev) =>
     prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]);
@@ -38,6 +33,7 @@ export default function ManageAmenitiesScreen() {
         <InputField label="Contact" name="contact" defaultValue={biz.contact} />
         <label className="field"><span>Price range</span>
           <select name="price_range" defaultValue={biz.price_range}>
+            <option value="">Not specified</option>
             <option value="₱">₱ budget</option><option value="₱₱">₱₱ mid</option><option value="₱₱₱">₱₱₱ premium</option>
           </select>
         </label>

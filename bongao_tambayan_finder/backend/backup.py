@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import MetaData, create_engine
 from sqlalchemy.schema import CreateTable
+from utils.storage import backup_root, upload_root
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -74,13 +75,13 @@ def create_backup(dest: str | None = None, base_dir: str = BASE_DIR,
     if dest:
         root = os.path.abspath(dest)
     else:
-        root = os.path.join(base_dir, "backups", f"tambayan-{stamp}")
+        root = os.path.join(backup_root(base_dir), f"tambayan-{stamp}")
     os.makedirs(root, exist_ok=True)
     db_path = os.path.join(root, "database.sql")
     with open(db_path, "wb") as handle:
         handle.write(data)
 
-    uploads_src = os.path.join(base_dir, "uploads")
+    uploads_src = upload_root(base_dir)
     if os.path.isdir(uploads_src):
         uploads_dest = os.path.join(root, "uploads")
         if os.path.exists(uploads_dest):
@@ -90,7 +91,7 @@ def create_backup(dest: str | None = None, base_dir: str = BASE_DIR,
 
 
 def prune_backups(base_dir: str = BASE_DIR, keep: int = 10) -> None:
-    backup_dir = os.path.join(base_dir, "backups")
+    backup_dir = backup_root(base_dir)
     if not os.path.isdir(backup_dir):
         return
     entries = []

@@ -23,8 +23,10 @@ export default {
   deleteComment: (id) => api.delete(adminCommentUrl(id)).then((r) => r.data),
   reports: (status = 'open') =>
     api.get(API.adminReports, { params: { status } }).then((r) => r.data),
-  resolveReport: (id, status) =>
-    api.put(adminReportUrl(id), { status }).then((r) => r.data),
+  resolveReport: (id, status, note) =>
+    api.put(adminReportUrl(id), { status, note }).then((r) => r.data),
+  bulkReports: (ids, status, note) =>
+    api.post(`${API.adminReports}/bulk`, { ids, status, note }).then((r) => r.data),
   users: () => api.get(API.adminUsers).then((r) => r.data),
   updateUser: (id, role) =>
     api.put(adminUserUrl(id), { role }).then((r) => r.data),

@@ -19,6 +19,11 @@ export default function AdminModerationScreen() {
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
+  const [reportStatus, setReportStatus] = useState('open');
+  const [selected, setSelected] = useState([]);
+  const [note, setNote] = useState('');
+  const [notice, setNotice] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -27,14 +32,14 @@ export default function AdminModerationScreen() {
         adminService.reviews(),
         adminService.posts(),
         adminService.comments(),
-        adminService.reports('open'),
+        adminService.reports(reportStatus),
       ]);
       setReviews(r.data); setPosts(p.data); setComments(c.data);
       setReports(f.data); setMsg('');
-    } catch (e) { setMsg(getError(e, 'Could not load content')); }
+    } catch (e) { setReports([]); setMsg(getError(e, 'Could not load content')); }
     finally { setLoading(false); }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [reportStatus]);
 
   const removeReview = async (id) => {
     if (!confirm('Remove this review?')) return;
@@ -54,9 +59,17 @@ export default function AdminModerationScreen() {
     catch (e) { setMsg(getError(e)); }
   };
 
-  const resolve = async (id, status) => {
-    try { await adminService.resolveReport(id, status); load(); }
-    catch (e) { setMsg(getError(e)); }
+  const resolve = async (ids, status, bulk = false) => {
+    if (!ids.length || saving || loading) return;
+    if (bulk && !confirm(`${status === 'resolved' ? 'Resolve' : 'Dismiss'} ${ids.length} selected report(s)?`)) return;
+    setSaving(true); setMsg(''); setNotice('');
+    try {
+      const result = bulk ? await adminService.bulkReports(ids, status, note.trim())
+        : await adminService.resolveReport(ids[0], status, note.trim());
+      setNotice(result.message); setSelected([]); setNote('');
+      await load();
+    } catch (e) { setMsg(getError(e)); }
+    finally { setSaving(false); }
   };
 
   const counts = {
@@ -77,6 +90,29 @@ export default function AdminModerationScreen() {
         ))}
       </div>
       {msg && <p className="error-msg">{msg}</p>}
+      {tab === 'reports' && <>
+        <div className="search-row wrap">
+          <label className="inline-field">Report status
+            <select value={reportStatus} disabled={saving || loading} onChange={(e) => {
+              setLoading(true); setSelected([]); setNote(''); setNotice(''); setReportStatus(e.target.value);
+            }}>
+              <option value="open">Open</option><option value="resolved">Resolved</option>
+              <option value="dismissed">Dismissed</option><option value="all">All</option>
+            </select>
+          </label>
+          {reports.some((report) => report.status === 'open') && !loading && <>
+            <label className="inline-field">Decision note (optional)
+              <input value={note} maxLength={500} disabled={saving} onChange={(e) => setNote(e.target.value)} />
+            </label>
+            <span>{selected.length} selected</span>
+            <button type="button" className="btn btn-sm" disabled={saving || !selected.length}
+              onClick={() => resolve(selected, 'resolved', true)}>Resolve selected</button>
+            <button type="button" className="btn secondary btn-sm" disabled={saving || !selected.length}
+              onClick={() => resolve(selected, 'dismissed', true)}>Dismiss selected</button>
+          </>}
+        </div>
+        {notice && <p role="status">{notice}</p>}
+      </>}
       {loading ? <LoadingSpinner /> : (
         <div className="admin-list">
           {tab === 'reports' && reports.map((r) => (
@@ -84,26 +120,42 @@ export default function AdminModerationScreen() {
               <div>
                 <b>{r.reporter_name || 'User'}</b> flagged{' '}
                 <span className="badge">{r.target_type} #{r.target_id}</span>
+                {' '}<span className="badge">{r.status}</span>
                 <div className="meta">{r.created_at?.slice(0, 16).replace('T', ' ')}</div>
                 <p style={{ margin: '4px 0' }}>“{r.reason}”</p>
                 <p className="muted" style={{ margin: 0 }}>
                   Content: {r.target_preview || '(unavailable)'}
                 </p>
+                <details>
+                  <summary>Report history</summary>
+                  {r.history?.length ? <ul>{r.history.map((entry) => (
+                    <li key={entry.id}>
+                      <b>{entry.actor_name || 'Unknown actor'}</b> · {entry.action.replaceAll('_', ' ')}
+                      {' · '}{entry.created_at?.slice(0, 16).replace('T', ' ')} UTC
+                      {entry.note && <p>{entry.note}</p>}
+                    </li>
+                  ))}</ul> : <p>No recorded actions.</p>}
+                </details>
               </div>
               <div className="admin-actions">
                 {r.target_type === 'business' && (
                   <Link className="btn secondary btn-sm" to={`/business/${r.target_id}`}>Open</Link>
                 )}
-                <button className="btn btn-sm" onClick={() => resolve(r.id, 'resolved')}>
+                {r.status === 'open' && <>
+                <label className="check-field"><input type="checkbox" aria-label={`Select report ${r.id}`}
+                  checked={selected.includes(r.id)} disabled={saving || (selected.length >= 100 && !selected.includes(r.id))}
+                  onChange={(e) => setSelected(e.target.checked ? [...selected, r.id] : selected.filter((id) => id !== r.id))} /> Select</label>
+                <button className="btn btn-sm" disabled={saving} onClick={() => resolve([r.id], 'resolved')}>
                   Resolve
                 </button>
-                <button className="btn secondary btn-sm" onClick={() => resolve(r.id, 'dismissed')}>
+                <button className="btn secondary btn-sm" disabled={saving} onClick={() => resolve([r.id], 'dismissed')}>
                   Dismiss
                 </button>
+                </>}
               </div>
             </div>
           ))}
-          {tab === 'reports' && !reports.length && <p>No open reports. 🎉</p>}
+          {tab === 'reports' && !reports.length && !msg && <p>No {reportStatus === 'all' ? '' : `${reportStatus} `}reports.</p>}
 
           {tab === 'reviews' && reviews.map((r) => (
             <div key={r.id} className="admin-row">

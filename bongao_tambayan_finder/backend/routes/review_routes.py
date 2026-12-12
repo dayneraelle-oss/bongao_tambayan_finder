@@ -9,13 +9,14 @@ from flask_jwt_extended import get_jwt_identity, jwt_required
 
 from controllers import review_controller
 from models.user import User
+from utils.helper import optional_user_id
 
 review_bp = Blueprint("review", __name__)
 
 
 @review_bp.get("/api/businesses/<int:business_id>/reviews")
 def list_for_business(business_id: int):
-    body, code = review_controller.list_reviews(business_id)
+    body, code = review_controller.list_reviews(business_id, optional_user_id())
     return jsonify(body), code
 
 

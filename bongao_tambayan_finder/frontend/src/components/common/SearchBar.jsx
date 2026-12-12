@@ -30,6 +30,8 @@ export default function SearchBar({ initial = {}, categories = [], onSearch }) {
   const [sortBy, setSortBy] = useState(initial.sort_by || 'rating');
   const [verifiedOnly, setVerifiedOnly] = useState(
     ['1', 'true', 'yes'].includes(String(initial.verified_only ?? '').toLowerCase()));
+  const [openNow, setOpenNow] = useState(
+    ['1', 'true', 'yes'].includes(String(initial.open_now ?? '').toLowerCase()));
   const [coords, setCoords] = useState(
     initial.lat && initial.lng
       ? { lat: Number(initial.lat), lng: Number(initial.lng) } : null,
@@ -49,15 +51,15 @@ export default function SearchBar({ initial = {}, categories = [], onSearch }) {
       price_range: priceRange,
       sort_by: sortBy,
       amenities: selected.join(','),
-      ...override,
     };
     if (verifiedOnly) params.verified_only = '1';
+    if (openNow) params.open_now = '1';
     if (coords) {
       params.lat = coords.lat;
       params.lng = coords.lng;
       params.radius_km = radiusKm;
     }
-    return params;
+    return { ...params, ...override };
   };
 
   const submit = (e) => {
@@ -154,6 +156,10 @@ export default function SearchBar({ initial = {}, categories = [], onSearch }) {
             onChange={(e) => setVerifiedOnly(e.target.checked)}
           />
           <span>Verified spots only</span>
+        </label>
+        <label className="check-field">
+          <input type="checkbox" checked={openNow} onChange={(e) => setOpenNow(e.target.checked)} />
+          <span>Open now</span>
         </label>
         <button type="button" className="btn secondary btn-sm"
           onClick={useNearMe} disabled={locating}>

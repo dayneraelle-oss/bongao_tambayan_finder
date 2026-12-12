@@ -12,19 +12,26 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const [top, setTop] = useState([]);
   const [saved, setSaved] = useState([]);
-  const [feed, setFeed] = useState([]);
+  const [feed, setFeed] = useState(null);
+  const [feedError, setFeedError] = useState(false);
+  const [recommendationError, setRecommendationError] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([
-      businessService.recommended(user?.id),
-      postService.feed({ per_page: 6 }),
-    ])
-      .then(([r, f]) => {
-        setTop(r.data.top_rated); setSaved(r.data.most_favorited);
-        setFeed(f.data.items);
+    let active = true;
+    setLoading(true);
+    setRecommendationError(false);
+    setFeedError(false);
+    businessService.recommended(user?.id)
+      .then(({ data }) => {
+        if (active) { setTop(data.top_rated); setSaved(data.most_favorited); }
       })
-      .finally(() => setLoading(false));
+      .catch(() => { if (active) setRecommendationError(true); })
+      .finally(() => { if (active) setLoading(false); });
+    postService.feed({ per_page: 6 })
+      .then(({ data }) => { if (active) setFeed(data.items); })
+      .catch(() => { if (active) setFeedError(true); });
+    return () => { active = false; };
   }, [user?.id]);
 
   return (
@@ -52,7 +59,9 @@ export default function HomeScreen() {
         </div>
       </section>
 
-      {loading ? <LoadingSpinner /> : (
+      {loading ? <LoadingSpinner /> : recommendationError ? (
+        <p role="status">Could not load recommendations. <Link to="/search">Browse spots</Link></p>
+      ) : (
         <>
           <h2 className="section-title">Top rated spots</h2>
           <div className="grid">
@@ -60,17 +69,18 @@ export default function HomeScreen() {
             {!top.length && <p>No spots yet. Owners can add the first one!</p>}
           </div>
 
-          <h2 className="section-title">Latest from sellers 📸</h2>
-          {feed.length
-            ? <div className="feed-list">{feed.map((p) => <PostCard key={p.id} post={p} />)}</div>
-            : <p>No seller posts yet — be the first spot to share a photo!</p>}
-
           <h2 className="section-title">Most saved</h2>
           <div className="grid">
             {saved.map((b) => <BusinessCard key={b.id} business={b} />)}
           </div>
         </>
       )}
+
+      <h2 className="section-title">Latest from sellers 📸</h2>
+      {feedError ? <p role="status">Could not load seller posts.</p>
+        : !feed ? <LoadingSpinner />
+          : feed.length ? <div className="feed-list">{feed.map((p) => <PostCard key={p.id} post={p} />)}</div>
+            : <p>No seller posts yet — be the first spot to share a photo!</p>}
     </>
   );
 }

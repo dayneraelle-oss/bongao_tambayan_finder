@@ -7,6 +7,7 @@ import InputField from '../../components/common/InputField.jsx';
 import LocationPicker from '../../components/common/LocationPicker.jsx';
 import { AMENITIES } from '../../constants/catalog.js';
 import { getError } from '../../utils/helpers.js';
+import { hasMapLocation } from '../../utils/mapLocation.js';
 
 const CATS = ['cafe', 'restaurant', 'carinderia', 'milk-tea', 'bakeshop', 'beach', 'park', 'viewpoint', 'market', 'other'];
 
@@ -21,6 +22,7 @@ export default function DashboardScreen() {
   const [form, setForm] = useState(emptyForm);
   const [amenities, setAmenities] = useState([]);
   const [image, setImage] = useState(null);
+  const [locationKey, setLocationKey] = useState(0);
   const [loadError, setLoadError] = useState('');
 
   const load = () => businessService.mine()
@@ -28,7 +30,7 @@ export default function DashboardScreen() {
     .catch((e) => setLoadError(getError(e, 'Could not load your spots')));
   useEffect(() => { load(); }, []);
 
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const set = (k) => (e) => setForm((prev) => ({ ...prev, [k]: e.target.value }));
   const setLocation = ({ latitude, longitude, address }) => setForm((prev) => ({
     ...prev,
     ...(latitude !== undefined ? { latitude: String(latitude) } : {}),
@@ -71,6 +73,7 @@ export default function DashboardScreen() {
           const r = await businessService.create(fd);
           setMsg(r.message);
           setForm(emptyForm); setAmenities([]); setImage(null);
+          setLocationKey((key) => key + 1);
           e.target.reset(); load();
         } catch (err) { setMsg(getError(err)); }
       }}>
@@ -83,7 +86,8 @@ export default function DashboardScreen() {
         <InputField label="Barangay" value={form.barangay} onChange={set('barangay')} />
         <InputField label="Address / landmark" value={form.address} onChange={set('address')} />
         <InputField label="Contact" value={form.contact} onChange={set('contact')} />
-        <InputField label="Opening hours" value={form.opening_hours} onChange={set('opening_hours')} />
+        <InputField label="Hours note (optional)" value={form.opening_hours} onChange={set('opening_hours')} />
+        <small>Set the weekly schedule under Hours &amp; map after creating the spot.</small>
         <label className="field"><span>Price range</span>
           <select value={form.price_range} onChange={set('price_range')}>
             <option value="₱">₱ budget</option><option value="₱₱">₱₱ mid</option><option value="₱₱₱">₱₱₱ premium</option>
@@ -92,10 +96,13 @@ export default function DashboardScreen() {
         <div className="field">
           <span>Location on the map</span>
           <LocationPicker
+            key={locationKey}
+            address={form.address}
             latitude={form.latitude}
             longitude={form.longitude}
             onChange={setLocation}
           />
+          <small>Choose a match or drop a pin, then create the spot. The pin appears on the public map once approved.</small>
         </div>
         <div className="field">
           <span>Amenities &amp; vibe</span>
@@ -125,12 +132,14 @@ export default function DashboardScreen() {
             ? <span className="badge verified">✓ Verified</span>
             : <span className="badge muted">Unverified</span>}{' '}
           {!b.is_approved && <span className="badge warning">Pending approval</span>}{' '}
+          {!hasMapLocation(b) && <Link className="badge warning" to={`/owner/business/${b.id}/hours`}>No map pin — add one</Link>}{' '}
           <Link to={`/owner/business/${b.id}`}>Manage</Link> ·{' '}
           <Link className="btn btn-secondary btn-sm" to={`/owner/business/${b.id}#photos`}>📷 Upload photos</Link> ·{' '}
+          <Link to={`/owner/business/${b.id}#publish-photo`}>Publish a photo post</Link> ·{' '}
           <Link to={`/owner/business/${b.id}/products/new`}>+ Add product</Link> ·{' '}
           <Link to={`/owner/business/${b.id}/hours`}>Hours &amp; map</Link> ·{' '}
           <Link to={`/owner/business/${b.id}/amenities`}>Details &amp; amenities</Link> ·{' '}
-          <Link to={`/business/${b.id}`}>Public page</Link>
+          <Link to={`/business/${b.id}`}>{b.is_approved ? 'Public page' : 'Preview listing'}</Link>
         </p>
       ))}
       {!mine.length && <p>No business profile yet. Create one above.</p>}

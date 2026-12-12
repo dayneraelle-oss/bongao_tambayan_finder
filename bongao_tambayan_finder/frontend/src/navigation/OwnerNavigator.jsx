@@ -9,10 +9,11 @@ import ManageHoursScreen from '../screens/owner/ManageHoursScreen.jsx';
 import OwnerProfileScreen from '../screens/owner/OwnerProfileScreen.jsx';
 
 function Guard({ children }) {
-  const { user } = useAuth();
-  if (!user) return <Navigate to="/auth/login" replace />;
+  const { user, token } = useAuth();
+  if (!user && token) return <p role="status">Restoring your session…</p>;
+  if (!user) return <Navigate to="/auth/login?role=owner" replace />;
   if (user.role !== 'owner' && user.role !== 'admin')
-    return <p>Owner account required. <Link to="/auth/role">Choose role</Link></p>;
+    return <p>Owner account required. <Link to="/auth/login?role=owner">Sign in as a business owner</Link>.</p>;
   return children;
 }
 
